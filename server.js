@@ -490,7 +490,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v86",
+    build: "v87",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1116,6 +1116,7 @@ function getDiscountRules() {
   } catch {}
   return {
     allowCouponOnDiscounted: String(s.ALLOW_COUPON_ON_DISCOUNTED) !== "false",
+    allowCouponOnRoutineCombo: String(s.ALLOW_COUPON_ON_ROUTINE_COMBO) !== "false",
     extraDiscountEnabled: String(s.EXTRA_DISCOUNT_ENABLED) === "true",
     extraDiscountMinAmount: Math.max(0, Number(s.EXTRA_DISCOUNT_MIN) || 0),
     extraDiscountPercent: Math.max(0, Math.min(99, Number(s.EXTRA_DISCOUNT_PCT) || 0)),
@@ -1140,7 +1141,7 @@ function getPublicCouponsList() {
   }));
 }
 
-function computeCouponDiscount(code, subtotal, items) {
+function computeCouponDiscount(code, subtotal, items, hasRoutineCombo = false) {
   if (!code) return { valid: false, discount: 0, message: "Enter a promo code." };
   const coupons = readJson(COUPONS_FILE, []);
   const norm = String(code).trim().toUpperCase();
@@ -1154,6 +1155,9 @@ function computeCouponDiscount(code, subtotal, items) {
     return { valid: false, discount: 0, message: `This promo code expired on ${c.endDate}.` };
   }
   const rules = getDiscountRules();
+  if (hasRoutineCombo && !rules.allowCouponOnRoutineCombo) {
+    return { valid: false, discount: 0, message: "Normal coupon codes cannot be combined with Routine Combo Offers." };
+  }
   let eligibleSub = Number(subtotal) || 0;
   if (!rules.allowCouponOnDiscounted && Array.isArray(items) && items.length > 0) {
     const prods = getProducts();
@@ -1185,8 +1189,8 @@ app.get("/api/coupons/public", (req, res) => {
 });
 
 app.post("/api/coupons/validate", (req, res) => {
-  const { code, subtotal, items } = req.body || {};
-  res.json(computeCouponDiscount(code, subtotal, items));
+  const { code, subtotal, items, hasRoutineCombo } = req.body || {};
+  res.json(computeCouponDiscount(code, subtotal, items, Boolean(hasRoutineCombo)));
 });
 
 app.get("/api/coupons", (req, res) => {
