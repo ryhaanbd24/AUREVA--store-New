@@ -392,7 +392,7 @@ Given this product:
 
 Return ONLY valid JSON with these exact keys:
 {
-  "desc": "Concise 1-2 sentence English product overview.",
+  "desc": "2-sentence natural, persuasive product overview in Bengali (NO English sentences). Do NOT include the product name or brand name anywhere in desc. Match this exact style and tone: \"মুখের জেদি মেছতা, ব্রণের কালো দাগ এবং অসমান স্কিন টোন দূর করে ত্বককে ভেতর থেকে উজ্জ্বল ও প্রাণবন্ত করতে অত্যন্ত জনপ্রিয় একটি কোরিয়ান ময়েশ্চারাইজিং ফেসিয়াল ক্রিম। সক্রিয় গ্লুটাথিয়ন এবং নিয়াসিনামাইডের শক্তিশালী মেলবন্ধনে তৈরি এই ক্রিমটি ত্বকের প্রতিরক্ষামূলক স্তর মেরামত করার পাশাপাশি একটি মসৃণ, সফট ও রেডিয়েন্ট গ্লাস স্কিন গ্লো এনে দেয়।\"",
   "ingredients": "Key active ingredients in English + short Bengali benefit (e.g. Niacinamide 10%, TXA 4% — দাগ হালকা করে ও উজ্জ্বলতা বাড়ায়।)",
   "howToUse": "Clear step-by-step usage instructions in natural Bengali.",
   "skinType": "Suitable skin types in English + Bengali (e.g. Oily, Combination, Sensitive ত্বকের জন্য উপযোগী।)",
@@ -490,7 +490,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v87",
+    build: "v88",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
