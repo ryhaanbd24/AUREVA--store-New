@@ -954,6 +954,13 @@
                 <span class="text-[11px] text-[#645E56]">বন্ধ রাখলে যেসব প্রোডাক্টে আগে থেকেই Offer Price / % OFF আছে, সেগুলোতে কুপন কোড কাজ করবে না।</span>
               </div>
             </label>
+            <label class="flex items-start gap-2.5 p-3.5 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] cursor-pointer">
+              <input id="ruleAllowCouponOnRoutineCombo" type="checkbox" checked class="mt-0.5 accent-[#1F1D1A]" />
+              <div>
+                <span class="font-semibold text-[#1F1D1A] block">Allow Normal Coupon Codes with 3-Step Routine Combo</span>
+                <span class="text-[11px] text-[#645E56]">চালু রাখলে কাস্টমার রুটিন কম্বো অফারের সাথেও নরমাল কুপন কোড ব্যবহার করতে পারবে এবং রুটিন কম্বো সেকশনে তা দেখাবে।</span>
+              </div>
+            </label>
             <div class="p-3.5 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] space-y-2.5">
               <label class="flex items-center gap-2 cursor-pointer font-semibold text-[#1F1D1A]">
                 <input id="ruleExtraDiscEnabled" type="checkbox" class="accent-[#1F1D1A]" />
@@ -1541,6 +1548,7 @@
         if (document.getElementById("fuWaWebhook")) document.getElementById("fuWaWebhook").value = settings?.WHATSAPP_WEBHOOK_URL || "";
         if (document.getElementById("fuSenderMessenger")) document.getElementById("fuSenderMessenger").value = settings?.FOLLOWUP_MESSENGER || "";
         if (document.getElementById("ruleAllowCouponOnDisc")) document.getElementById("ruleAllowCouponOnDisc").checked = String(settings?.ALLOW_COUPON_ON_DISCOUNTED) !== "false";
+        if (document.getElementById("ruleAllowCouponOnRoutineCombo")) document.getElementById("ruleAllowCouponOnRoutineCombo").checked = String(settings?.ALLOW_COUPON_ON_ROUTINE_COMBO) !== "false";
         if (document.getElementById("ruleExtraDiscEnabled")) document.getElementById("ruleExtraDiscEnabled").checked = String(settings?.EXTRA_DISCOUNT_ENABLED) === "true";
         if (document.getElementById("ruleExtraDiscMin")) document.getElementById("ruleExtraDiscMin").value = settings?.EXTRA_DISCOUNT_MIN || "";
         if (document.getElementById("ruleExtraDiscPct")) document.getElementById("ruleExtraDiscPct").value = settings?.EXTRA_DISCOUNT_PCT || "";
@@ -2669,6 +2677,7 @@
     document.getElementById("saveDiscountRulesBtn")?.addEventListener("click", async () => {
       const payload = {
         ALLOW_COUPON_ON_DISCOUNTED: document.getElementById("ruleAllowCouponOnDisc")?.checked ? "true" : "false",
+        ALLOW_COUPON_ON_ROUTINE_COMBO: document.getElementById("ruleAllowCouponOnRoutineCombo")?.checked ? "true" : "false",
         EXTRA_DISCOUNT_ENABLED: document.getElementById("ruleExtraDiscEnabled")?.checked ? "true" : "false",
         EXTRA_DISCOUNT_MIN: (document.getElementById("ruleExtraDiscMin")?.value || "0").trim(),
         EXTRA_DISCOUNT_PCT: (document.getElementById("ruleExtraDiscPct")?.value || "0").trim(),

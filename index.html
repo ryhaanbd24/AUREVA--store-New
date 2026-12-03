@@ -450,6 +450,7 @@
                   <span id="routineComboBadge" class="hidden px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[11px] font-extrabold shadow-sm"></span>
                 </div>
                 <p id="routineBundleTotal" class="text-xs text-[#463E38] mt-0.5">Bundle Total: ৳0</p>
+                <p id="routineComboCouponNote" class="hidden text-[11px] font-semibold text-emerald-700 mt-1"></p>
               </div>
               <button id="addRoutineBundleBtn" type="button" class="inline-flex items-center gap-2 bg-[#1F1D1A] text-[#FAF7F2] px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-[#36322D] transition-colors">
                 <i data-lucide="shopping-bag" class="w-4 h-4"></i>
@@ -1403,8 +1404,23 @@
         if (totalEl) {
           totalEl.innerHTML = `Bundle Total: <strong class="text-[#171311]">৳${finalBundle.toLocaleString()}</strong> <span style="text-decoration-thickness:2px;text-decoration-color:#DC2626;" class="line-through text-[#6E6259] ml-1">৳${total.toLocaleString()}</span> <span class="text-emerald-700 font-bold ml-1">(Save ৳${comboDisc.toLocaleString()})</span>`;
         }
+        const comboCouponEl = document.getElementById("routineComboCouponNote");
+        if (comboCouponEl) {
+          const rules = window.__INITIAL_DISCOUNT_RULES__ || {};
+          if (rules.allowCouponOnRoutineCombo !== false) {
+            const pubCodes = (window.__INITIAL_PUBLIC_COUPONS__ || []).map(c => c.code).filter(Boolean).slice(0, 3);
+            comboCouponEl.textContent = pubCodes.length
+              ? `🎟️ কম্বো অফারের সাথেও নরমাল কুপন কোড (${pubCodes.join(", ")}) ব্যবহার করা যাবে!`
+              : "🎟️ কম্বো অফারের সাথেও নরমাল কুপন কোড ব্যবহার করা যাবে (চেকআউটে কোড দিন)।";
+            comboCouponEl.classList.remove("hidden");
+          } else {
+            comboCouponEl.classList.add("hidden");
+          }
+        }
       } else {
         if (comboBadgeEl) comboBadgeEl.classList.add("hidden");
+        const comboCouponEl = document.getElementById("routineComboCouponNote");
+        if (comboCouponEl) comboCouponEl.classList.add("hidden");
         if (totalEl) totalEl.textContent = `Bundle Total: ৳${total.toLocaleString()} (${entries.length} products)`;
       }
 
@@ -1534,9 +1550,18 @@
         rVal.textContent = `-৳${routineDisc.toLocaleString()}`;
       }
 
+      const rules = window.__INITIAL_DISCOUNT_RULES__ || {};
+      if (routineDisc > 0 && rules.allowCouponOnRoutineCombo === false && state.couponCode) {
+        state.couponCode = "";
+        state.couponDiscount = 0;
+        const cMsg = document.getElementById("couponStatusMsg");
+        if (cMsg) {
+          cMsg.textContent = "Normal coupon codes cannot be combined with Routine Combo Offers.";
+          cMsg.className = "text-[11px] font-medium text-rose-600";
+        }
+      }
       const disc = Math.min(subtotal, Number(state.couponDiscount) || 0);
       const afterPromo = Math.max(0, subtotal - routineDisc - disc);
-      const rules = window.__INITIAL_DISCOUNT_RULES__ || {};
       let extraDisc = 0;
       const extraBanner = document.getElementById("cartExtraDiscountBanner");
       if (rules.extraDiscountEnabled && rules.extraDiscountMinAmount > 0 && rules.extraDiscountPercent > 0) {
@@ -2405,15 +2430,16 @@
         const rec = getRoutineRecommendation();
         const items = getRoutineItems(rec).map(e => e.product);
         const comboRule = getActiveRoutineCombo(state.routineSkin, state.routineConcern);
-        if (comboRule && Number(comboRule.value) > 0 && items.length > 0) {
+        items.forEach(p => addToCart(p.id));
+        if (comboRule && Number(comboRule.value) > 0 && items.length > 0 && items.every(p => (Number(state.cart[p.id]) || 0) > 0)) {
           state.activeRoutineCombo = {
             ids: items.map(p => p.id),
             type: comboRule.type,
             value: Number(comboRule.value),
             label: comboRule.label || "Routine Combo Offer"
           };
+          renderCart();
         }
-        items.forEach(p => addToCart(p.id));
         document.getElementById("cartDrawer").classList.remove("hidden");
       });
 
@@ -2627,7 +2653,8 @@
             body: JSON.stringify({
             code,
             subtotal,
-            items: Object.entries(state.cart).map(([id, qty]) => ({ id, qty }))
+            items: Object.entries(state.cart).map(([id, qty]) => ({ id, qty })),
+            hasRoutineCombo: Boolean(state.activeRoutineCombo && state.routineComboDiscount > 0)
           })
           });
           const data = await res.json();
