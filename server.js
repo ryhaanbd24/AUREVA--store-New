@@ -3,7 +3,15 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { getConfiguredCouriers, bookParcel, trackParcel } = require("./services/couriers");
+let couriersSvc = {
+  getConfiguredCouriers: () => ({}),
+  bookParcel: async () => ({ ok: false, error: "Couriers module not found" }),
+  trackParcel: async () => ({ ok: false, error: "Couriers module not found" })
+};
+for (const cPath of ["./services/couriers", "./couriers"]) {
+  try { couriersSvc = require(cPath); break; } catch (_) {}
+}
+const { getConfiguredCouriers, bookParcel, trackParcel } = couriersSvc;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,7 +23,11 @@ const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const CONSULTATIONS_FILE = path.join(DATA_DIR, "consultations.json");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
-const DEFAULT_PRODUCTS_FILE = path.join(DATA_DIR, "default-products.json");
+const DEFAULT_PRODUCTS_FILE = [
+  path.join(DATA_DIR, "default-products.json"),
+  path.join(__dirname, "Data", "default-products.json"),
+  path.join(__dirname, "default-products.json")
+].find(p => fs.existsSync(p)) || path.join(DATA_DIR, "default-products.json");
 const SITE_CONFIG_FILE = path.join(DATA_DIR, "site-config.json");
 const COUPONS_FILE = path.join(DATA_DIR, "coupons.json");
 const CUSTOMERS_FILE = path.join(DATA_DIR, "customers.json");
@@ -190,7 +202,10 @@ app.use((req, res, next) => {
   }
   next();
 });
-const INDEX_HTML_PATH = path.join(__dirname, "public", "index.html");
+const INDEX_HTML_PATH = [
+  path.join(__dirname, "public", "index.html"),
+  path.join(__dirname, "index.html")
+].find(p => fs.existsSync(p)) || path.join(__dirname, "public", "index.html");
 let cachedIndexHtml = null;
 function getIndexHtmlTemplate() {
   if (!cachedIndexHtml && fs.existsSync(INDEX_HTML_PATH)) {
@@ -330,10 +345,28 @@ app.get("/sitemap.xml", (req, res) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
+// Root-folder fallbacks when files are uploaded to repo root without public/ or assets/ folders
+app.get("/assets/:filename", (req, res, next) => {
+  const safeName = path.basename(String(req.params.filename || ""));
+  if (!/\.(jpg|jpeg|png|webp|gif|svg|ico)$/i.test(safeName)) return next();
+  const f = [path.join(__dirname, "public", "assets", safeName), path.join(__dirname, safeName)].find(p => fs.existsSync(p));
+  return f ? res.sendFile(f) : next();
+});
+app.get("/googleda0eaf82be4cbf94.html", (req, res, next) => {
+  const f = [path.join(__dirname, "public", "googleda0eaf82be4cbf94.html"), path.join(__dirname, "googleda0eaf82be4cbf94.html")].find(p => fs.existsSync(p));
+  return f ? res.sendFile(f) : next();
+});
+
+const ADMIN_HTML_PATH = [
+  path.join(__dirname, "public", "admin.html"),
+  path.join(__dirname, "admin.html")
+].find(p => fs.existsSync(p)) || path.join(__dirname, "public", "admin.html");
+
 // Clean Control Panel route: /admin
-app.get("/admin", (req, res) => {
+app.get(["/admin", "/admin.html"], (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-  res.sendFile(path.join(__dirname, "public", "admin.html"));
+  if (!fs.existsSync(ADMIN_HTML_PATH)) return res.status(404).send("Admin page not found");
+  res.sendFile(ADMIN_HTML_PATH);
 });
 
 // Health check
@@ -457,7 +490,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v85",
+    build: "v86",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
