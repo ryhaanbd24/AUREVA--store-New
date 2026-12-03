@@ -972,6 +972,55 @@
             </div>
           </div>
         </div>
+<!-- 3-Step Routine Combo Offers (All or Specific Routines) -->
+        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-base text-[#1F1D1A]">3-Step Routine Combo Offers</h2>
+              <p class="text-xs text-[#645E56]">আলাদা প্রোডাক্ট না বানিয়েই সব রুটিন অথবা নির্দিষ্ট স্কিন+কনসার্ন রুটিনে কম্বো অফার সেট করুন।</p>
+            </div>
+            <button id="saveRoutineCombosBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Routine Combos</button>
+          </div>
+          <div class="p-3.5 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] space-y-2.5 text-xs">
+            <label class="inline-flex items-center gap-2 font-semibold text-[#1F1D1A] cursor-pointer">
+              <input id="allRoutineComboEnabled" type="checkbox" class="accent-[#1F1D1A]" />
+              <span>Apply Combo Offer to ALL 3-Step Routines (সকল রুটিনের জন্য)</span>
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="allRoutineComboType" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+                <option value="percent">Percentage (%)</option>
+                <option value="fixed">Fixed Amount (৳)</option>
+              </select>
+              <input id="allRoutineComboVal" type="number" min="0" placeholder="Discount (e.g. 10)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+              <input id="allRoutineComboLabel" type="text" placeholder="Badge Label (e.g. Combo Save 10%)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+          </div>
+          <div class="p-3.5 rounded-xl border border-dashed border-[#D6C7B2] bg-[#FAF7F2] space-y-2.5 text-xs">
+            <p class="font-semibold text-[#1F1D1A]">Add Specific Routine Combo (নির্দিষ্ট রুটিনের জন্য)</p>
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+              <select id="specComboSkin" class="px-2.5 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+                <option value="oily">Oily Skin</option>
+                <option value="dry">Dry Skin</option>
+                <option value="combo">Combination</option>
+                <option value="sensitive">Sensitive</option>
+              </select>
+              <select id="specComboConcern" class="px-2.5 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+                <option value="acne">Acne &amp; Pores</option>
+                <option value="glow">Brightening &amp; Glow</option>
+                <option value="barrier">Barrier Repair</option>
+                <option value="sun">Sun &amp; Prep</option>
+              </select>
+              <select id="specComboType" class="px-2.5 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+                <option value="percent">% OFF</option>
+                <option value="fixed">৳ OFF</option>
+              </select>
+              <input id="specComboVal" type="number" min="1" placeholder="Value (e.g. 15)" class="px-2.5 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+              <input id="specComboLabel" type="text" placeholder="Label (e.g. Acne Kit 15%)" class="px-2.5 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+              <button id="addSpecRoutineComboBtn" type="button" class="px-3 py-2 rounded-xl bg-[#2E2A25] text-white font-semibold hover:bg-[#3D3730]">+ Add Combo</button>
+            </div>
+            <div id="specRoutineCombosList" class="space-y-1.5 pt-1"></div>
+          </div>
+        </div>
         <div class="bg-white rounded-2xl border border-[#E6DEC8] p-6 space-y-4">
           <h2 class="font-semibold text-base">Create Promo / Coupon Code</h2>
           <form id="addCouponForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
@@ -1496,6 +1545,13 @@
         if (document.getElementById("ruleExtraDiscMin")) document.getElementById("ruleExtraDiscMin").value = settings?.EXTRA_DISCOUNT_MIN || "";
         if (document.getElementById("ruleExtraDiscPct")) document.getElementById("ruleExtraDiscPct").value = settings?.EXTRA_DISCOUNT_PCT || "";
         if (document.getElementById("ruleOfferOccasion")) document.getElementById("ruleOfferOccasion").value = settings?.OFFER_OCCASION || "";
+        try {
+          if (settings?.ROUTINE_COMBOS_JSON) {
+            const parsedRc = typeof settings.ROUTINE_COMBOS_JSON === "string" ? JSON.parse(settings.ROUTINE_COMBOS_JSON) : settings.ROUTINE_COMBOS_JSON;
+            if (parsedRc && typeof parsedRc === "object") routineCombosState = parsedRc;
+          }
+        } catch {}
+        renderRoutineCombosManager();
 
         const activeCouriers = Object.entries(health.couriersConfigured || {})
           .filter(([, ok]) => ok)
@@ -2721,6 +2777,106 @@
       if (outEl) outEl.value = url.toString();
       try { await navigator.clipboard.writeText(url.toString()); showToast("Ad tracking URL copied!"); }
       catch { showToast("Ad tracking URL generated!"); }
+    });
+
+    (function initAutoCategory() {
+      const form = document.getElementById("addProductForm");
+      if (!form) return;
+      const nameInp = form.elements.namedItem("name");
+      const catSel = form.elements.namedItem("category");
+      if (!nameInp || !catSel) return;
+
+      catSel.addEventListener("change", () => { catSel.dataset.manualCat = "1"; });
+      form.addEventListener("reset", () => { delete catSel.dataset.manualCat; });
+
+      function detectCategory(text) {
+        const t = String(text || "").toLowerCase();
+        if (/\b(sunscreen|sun\s*cream|sun\s*serum|sun\s*stick|spf|uv\s*shield|aqua-fresh|relief\s*sun)\b/.test(t)) return "Sunscreen";
+        if (/\b(eye\s*cream|eye\s*serum|under\s*eye|eye\s*gel|eye\s*patch)\b/.test(t)) return "Eye Cream";
+        if (/\b(body\s*lotion|body\s*wash|body\s*cream|underarm|body\s*scrub|hand\s*cream)\b/.test(t)) return "Body Care";
+        if (/\b(cleanser|face\s*wash|cleansing\s*foam|cleansing\s*oil|cleansing\s*balm|micellar|gel\s*wash)\b/.test(t)) return "Cleanser";
+        if (/\b(toner|mist|pad|toning)\b/.test(t)) return "Toner";
+        if (/\b(serum|ampoule|essence|booster|drop)\b/.test(t)) return "Serum";
+        if (/\b(cream|moisturizer|lotion|emulsion|sleeping\s*mask|gel\s*cream|balm)\b/.test(t)) return "Cream";
+        if (/\b(patch|spot|peel|exfoliant|bha|aha|mask|scrub|treatment|retinol)\b/.test(t)) return "Treatment";
+        if (/\b(supplement|collagen|gummy|gummies|capsule|tablet|vitamin)\b/.test(t)) return "Supplement";
+        return "";
+      }
+
+      nameInp.addEventListener("input", () => {
+        if (catSel.dataset.manualCat === "1") return;
+        const guessed = detectCategory(nameInp.value);
+        if (guessed) {
+          const opt = Array.from(catSel.options).find(o => o.value.toLowerCase() === guessed.toLowerCase());
+          if (opt) catSel.value = opt.value;
+        }
+      });
+    })();
+
+    let routineCombosState = { allRoutines: { enabled: false, type: "percent", value: 10, label: "Routine Combo Save 10%" }, specific: [] };
+    function renderRoutineCombosManager() {
+      const all = routineCombosState.allRoutines || {};
+      const enEl = document.getElementById("allRoutineComboEnabled");
+      const tyEl = document.getElementById("allRoutineComboType");
+      const vaEl = document.getElementById("allRoutineComboVal");
+      const lbEl = document.getElementById("allRoutineComboLabel");
+      if (enEl) enEl.checked = Boolean(all.enabled);
+      if (tyEl) tyEl.value = all.type || "percent";
+      if (vaEl) vaEl.value = all.value || "";
+      if (lbEl) lbEl.value = all.label || "";
+
+      const listEl = document.getElementById("specRoutineCombosList");
+      if (listEl) {
+        const specs = Array.isArray(routineCombosState.specific) ? routineCombosState.specific : [];
+        listEl.innerHTML = specs.length === 0
+          ? '<p class="text-[11px] text-[#645E56]">No specific routine combos added yet.</p>'
+          : specs.map((s, idx) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#DFD5C3]">
+              <div>
+                <span class="font-bold uppercase text-[#1F1D1A]">${s.skin} + ${s.concern}</span>
+                <span class="mx-1.5 text-[#8C7355]">•</span>
+                <span class="font-semibold text-emerald-700">${s.type === "fixed" ? "৳" + s.value + " OFF" : s.value + "% OFF"}</span>
+                ${s.label ? `<span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold">${s.label}</span>` : ""}
+              </div>
+              <button type="button" data-del-scombo="${idx}" class="del-scombo-btn px-2.5 py-1 rounded bg-rose-600 text-white text-[11px]">Delete</button>
+            </div>
+          `).join("");
+        listEl.querySelectorAll(".del-scombo-btn").forEach(b => {
+          b.addEventListener("click", () => {
+            routineCombosState.specific.splice(Number(b.dataset.delScombo), 1);
+            renderRoutineCombosManager();
+          });
+        });
+      }
+    }
+    document.getElementById("addSpecRoutineComboBtn")?.addEventListener("click", () => {
+      const skin = document.getElementById("specComboSkin")?.value || "oily";
+      const concern = document.getElementById("specComboConcern")?.value || "acne";
+      const type = document.getElementById("specComboType")?.value || "percent";
+      const value = Number(document.getElementById("specComboVal")?.value) || 0;
+      const label = (document.getElementById("specComboLabel")?.value || "").trim() || `${skin.toUpperCase()} ${concern.toUpperCase()} Save ${type === "fixed" ? "৳" + value : value + "%"}`;
+      if (value <= 0) { showToast("Enter discount value first."); return; }
+      routineCombosState.specific = (routineCombosState.specific || []).filter(x => !(x.skin === skin && x.concern === concern));
+      routineCombosState.specific.push({ skin, concern, type, value, label });
+      document.getElementById("specComboVal").value = "";
+      document.getElementById("specComboLabel").value = "";
+      renderRoutineCombosManager();
+      showToast("Added! Click 'Save Routine Combos' to publish.");
+    });
+    document.getElementById("saveRoutineCombosBtn")?.addEventListener("click", async () => {
+      routineCombosState.allRoutines = {
+        enabled: Boolean(document.getElementById("allRoutineComboEnabled")?.checked),
+        type: document.getElementById("allRoutineComboType")?.value || "percent",
+        value: Number(document.getElementById("allRoutineComboVal")?.value) || 0,
+        label: (document.getElementById("allRoutineComboLabel")?.value || "").trim()
+      };
+      const r = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ROUTINE_COMBOS_JSON: JSON.stringify(routineCombosState) })
+      });
+      if (r.ok) showToast("Routine Combo Offers saved!");
+      else showToast("Failed to save routine combos.");
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
