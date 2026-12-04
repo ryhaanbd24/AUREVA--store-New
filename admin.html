@@ -307,9 +307,11 @@
         <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-[#E6DEC8] p-3">
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
             <button type="button" data-inv-subtab="master" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold">মাস্টার ইনভেন্টরি</button>
+            <button type="button" data-inv-subtab="expenses" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">খরচ ও নিট লাভ</button>
             <button type="button" data-inv-subtab="dashboard" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">ক্যাটাগরি ও ব্র্যান্ড</button>
             <button type="button" data-inv-subtab="inward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">স্টক ইনওয়ার্ড লগ</button>
             <button type="button" data-inv-subtab="outward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সেলস ও আউটওয়ার্ড লগ</button>
+            <button id="invProfitModeBtn" type="button" class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold">লাভ ভিউ: খরচ বাদে (Net Profit)</button>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <button id="invSyncSheetBtn" type="button" class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">Sync Master Sheet Data</button>
@@ -360,6 +362,61 @@
               </thead>
               <tbody id="invTableBody" class="divide-y divide-[#EFE8D8]"></tbody>
             </table>
+          </div>
+        </div>
+
+        
+        <!-- SUBTAB: EXPENSES & NET PROFIT -->
+        <div id="invSubExpenses" class="inv-subpanel hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+              <p class="text-[10px] font-semibold uppercase text-[#645E56]">মোট খরচ (Total Expenses)</p>
+              <p id="expTotalVal" class="text-xl font-bold text-rose-700 mt-1">৳0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+              <p class="text-[10px] font-semibold uppercase text-[#645E56]">প্রোডাক্ট গ্রস লাভ (খরচ ছাড়া)</p>
+              <p id="expGrossProfitVal" class="text-xl font-bold text-[#1F1D1A] mt-1">৳0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+              <p class="text-[10px] font-semibold uppercase text-emerald-800">খরচ বাদে নিট লাভ (Net Profit)</p>
+              <p id="expNetProfitVal" class="text-xl font-bold text-emerald-800 mt-1">৳0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+              <p class="text-[10px] font-semibold uppercase text-[#645E56]">স্টক সেল করলে লাভ (খরচ বাদে)</p>
+              <p id="expStockNetVal" class="text-xl font-bold text-emerald-700 mt-1">৳0</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3 text-xs">
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">নতুন খরচ যোগ করুন (Marketing, Transport &amp; Other Expenses)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+              <input id="expDateInp" type="date" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]" />
+              <select id="expCatInp" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]">
+                <option value="Social Media Marketing">সোশ্যাল মিডিয়া মার্কেটিং / Ads</option>
+                <option value="Transport & Delivery">পরিবহন / কুরিয়ার খরচ</option>
+                <option value="Packaging & Box">প্যাকেজিং / বক্স / স্টিকার</option>
+                <option value="Operations & Rent">অন্যান্য / অপারেশন খরচ</option>
+                <option value="Other">অন্যান্য (Other)</option>
+              </select>
+              <input id="expTitleInp" type="text" placeholder="কোন খাতে খরচ (যেমন: FB Boosting)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]" />
+              <input id="expAmtInp" type="number" min="1" placeholder="টাকা (৳)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]" />
+              <button id="addExpenseBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">+ Add Expense</button>
+            </div>
+            <input id="expNoteInp" type="text" placeholder="বিস্তারিত মন্তব্য (ঐচ্ছিক)" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]" />
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">সকল খরচের হিসাব (Expense Ledger)</h3>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase">
+                    <th class="py-2">তারিখ</th><th class="py-2">খাত (Category)</th><th class="py-2">বিবরণ</th><th class="py-2">টাকা (৳)</th><th class="py-2 text-right">মুছুন</th>
+                  </tr>
+                </thead>
+                <tbody id="expTableBody" class="divide-y divide-[#EFE8D8]"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -1989,7 +2046,8 @@
         if (dForm && siteCfg) {
           Object.entries(siteCfg).forEach(([k, v]) => {
             const input = dForm.elements.namedItem(k);
-            if (input && v && typeof v !== "object") input.value = String(v);
+            if (input && input.type === "checkbox") { input.checked = (v === true || v === "true" || v === "on"); }
+            else if (input && v && typeof v !== "object") input.value = String(v);
           });
           if (Array.isArray(siteCfg.heroImages)) {
             heroImagesList = siteCfg.heroImages.map(item =>
@@ -2007,7 +2065,7 @@
             { title: "Creams & Barrier Care", subtitle: "Ceramide, Cica & Dynasty", category: "Cream", imageUrl: "/assets/cream.jpg" },
             { title: "Sunscreens & Body", subtitle: "No White Cast & Glow", category: "Sunscreen", imageUrl: "/assets/sunscreen.jpg" }
           ];
-          if (document.getElementById("exploreAutoRotateToggle")) document.getElementById("exploreAutoRotateToggle").checked = siteCfg.exploreAutoRotate === true || siteCfg.exploreAutoRotate === "true";
+          if (document.getElementById("exploreAutoRotateToggle")) document.getElementById("exploreAutoRotateToggle").checked = siteCfg.exploreAutoRotate === true || siteCfg.exploreAutoRotate === "true" || siteCfg.exploreAutoRotate === "on";
           if (document.getElementById("exploreRotateMs") && siteCfg.exploreRotateMs) document.getElementById("exploreRotateMs").value = String(siteCfg.exploreRotateMs);
           exploreCategoriesList = (Array.isArray(siteCfg.exploreCategories) && siteCfg.exploreCategories.length > 0)
             ? siteCfg.exploreCategories.slice()
@@ -3361,6 +3419,10 @@
           <input type="text" data-ec-field="title" data-ec-idx="${i}" value="${(c.title || "").replace(/"/g, '&quot;')}" placeholder="Card Title (e.g. Sheet Masks)" class="ec-inp w-full px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-white pr-7" />
           <input type="text" data-ec-field="subtitle" data-ec-idx="${i}" value="${(c.subtitle || "").replace(/"/g, '&quot;')}" placeholder="Subtitle (e.g. Hydration & Glow)" class="ec-inp w-full px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-white" />
           <input type="text" data-ec-field="category" data-ec-idx="${i}" value="${(c.category || "").replace(/"/g, '&quot;')}" placeholder="Filter Category (e.g. Cleanser, Serum)" class="ec-inp w-full px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-white" />
+          <select data-ec-field="displayMode" data-ec-idx="${i}" class="ec-inp w-full px-2.5 py-1.5 rounded-lg border border-[#DFD5C3] bg-white text-[11px] font-medium">
+            <option value="auto" ${(c.displayMode || "auto") === "auto" ? "selected" : ""}>Auto: Rotate Category / Selected Products</option>
+            <option value="manual" ${c.displayMode === "manual" ? "selected" : ""}>Manual: Use Only Uploaded Photos Below</option>
+          </select>
           ${prevGrid}
           <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
             <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-[#1F1D1A] text-white text-[11px] font-semibold">Upload 1-3 Photos<input type="file" accept="image/*" multiple data-ec-multi="${i}" class="hidden" /></label>
@@ -3384,6 +3446,11 @@
         </div>`;
       }).join("");
       box.querySelectorAll(".ec-inp").forEach(inp => {
+        const syncFn = () => {
+          const idx = Number(inp.dataset.ecIdx);
+          if (exploreCategoriesList[idx]) exploreCategoriesList[idx][inp.dataset.ecField] = inp.value;
+        };
+        inp.addEventListener("change", syncFn);
         inp.addEventListener("input", () => {
           const idx = Number(inp.dataset.ecIdx);
           if (exploreCategoriesList[idx]) exploreCategoriesList[idx][inp.dataset.ecField] = inp.value;
@@ -3647,6 +3714,8 @@
       e.preventDefault();
       const payload = {};
       new FormData(e.target).forEach((val, key) => { payload[key] = val; });
+      payload.exploreAutoRotate = Boolean(document.getElementById("exploreAutoRotateToggle")?.checked);
+      payload.exploreRotateMs = Number(document.getElementById("exploreRotateMs")?.value) || 3000;
       payload.heroImages = heroImagesList.slice();
       if (exploreCategoriesList.length > 0) payload.exploreCategories = exploreCategoriesList.slice();
       if (Object.keys(routineOverridesMap).length > 0) payload.routineOverrides = routineOverridesMap;
@@ -4006,7 +4075,7 @@
     // ============================================================
     // INVENTORY MANAGEMENT SYSTEM JS (ENTERPRISE)
     // ============================================================
-    let invState = { products: [], logs: [], categorySummary: [], brandSummary: [], filter: "ALL" };
+    let invState = { products: [], logs: [], expenses: [], summary: {}, categorySummary: [], brandSummary: [], filter: "ALL", showAfterExpenses: true };
 
     async function loadInventoryData() {
       try {
@@ -4017,24 +4086,68 @@
         invState.logs = Array.isArray(data.logs) ? data.logs : [];
         invState.categorySummary = Array.isArray(data.categorySummary) ? data.categorySummary : [];
         invState.brandSummary = Array.isArray(data.brandSummary) ? data.brandSummary : [];
+        invState.expenses = Array.isArray(data.expenses) ? data.expenses : [];
         const s = data.summary || {};
-        document.getElementById("invKpiSoldRev").textContent = `৳${Number(s.totalSoldRevenue || 0).toLocaleString()}`;
-        document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} sold • Profit ৳${Number(s.totalSoldProfit || 0).toLocaleString()}`;
-        document.getElementById("invKpiCostVal").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()}`;
-        document.getElementById("invKpiValue").textContent = `Retail: ৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
-        document.getElementById("invKpiProfit").textContent = `৳${Number(s.potentialProfit || 0).toLocaleString()}`;
-        const marginPct = s.totalRetailValue > 0 ? ((s.potentialProfit / s.totalRetailValue) * 100).toFixed(1) : "0.0";
-        document.getElementById("invKpiMargin").textContent = `Avg Margin: ${marginPct}%`;
-        document.getElementById("invKpiUnits").textContent = (s.totalUnits || 0).toLocaleString();
-        document.getElementById("invKpiSkus").textContent = `${s.totalSkus || 0} active SKUs`;
-        document.getElementById("invKpiLow").textContent = s.lowStockCount || 0;
-        document.getElementById("invKpiOut").textContent = s.outOfStockCount || 0;
+        invState.summary = s;
+        renderInvKpis();
+        renderExpensesTable();
+
         renderInventoryTable();
         renderInventorySummaries();
         renderInventoryLogs();
       } catch (err) {
         console.error("Inventory load error:", err);
       }
+    }
+
+    function renderInvKpis() {
+      const s = invState.summary || {};
+      const afterExp = invState.showAfterExpenses;
+      const soldProfitShow = afterExp ? Number(s.netProfitAfterExpenses ?? 0) : Number(s.totalSoldProfit || 0);
+      const stockProfitShow = afterExp ? Number(s.potentialNetAfterExpenses ?? 0) : Number(s.potentialProfit || 0);
+      document.getElementById("invKpiSoldRev").textContent = `৳${Number(s.totalSoldRevenue || 0).toLocaleString()}`;
+      document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} sold • ${afterExp ? "নিট লাভ" : "গ্রস লাভ"} ৳${soldProfitShow.toLocaleString()}`;
+      document.getElementById("invKpiCostVal").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()}`;
+      document.getElementById("invKpiValue").textContent = `বিক্রয়মূল্যে: ৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
+      document.getElementById("invKpiProfit").textContent = `৳${stockProfitShow.toLocaleString()}`;
+      const marginPct = s.totalRetailValue > 0 ? ((Number(s.potentialProfit || 0) / s.totalRetailValue) * 100).toFixed(1) : "0.0";
+      document.getElementById("invKpiMargin").textContent = `${afterExp ? "খরচ বাদে সম্ভাব্য লাভ" : "গ্রস মার্জিন"}: ${marginPct}% (খরচ ৳${Number(s.totalExpenses || 0).toLocaleString()})`;
+      document.getElementById("invKpiUnits").textContent = (s.totalUnits || 0).toLocaleString();
+      document.getElementById("invKpiSkus").textContent = `${s.totalSkus || 0} active SKUs`;
+      document.getElementById("invKpiLow").textContent = s.lowStockCount || 0;
+      document.getElementById("invKpiOut").textContent = s.outOfStockCount || 0;
+
+      const eTot = document.getElementById("expTotalVal");
+      if (eTot) eTot.textContent = `৳${Number(s.totalExpenses || 0).toLocaleString()}`;
+      const eGross = document.getElementById("expGrossProfitVal");
+      if (eGross) eGross.textContent = `৳${Number(s.totalSoldProfit || 0).toLocaleString()}`;
+      const eNet = document.getElementById("expNetProfitVal");
+      if (eNet) eNet.textContent = `৳${Number(s.netProfitAfterExpenses ?? 0).toLocaleString()}`;
+      const eStockNet = document.getElementById("expStockNetVal");
+      if (eStockNet) eStockNet.textContent = `৳${Number(s.potentialNetAfterExpenses ?? 0).toLocaleString()}`;
+    }
+
+    function renderExpensesTable() {
+      const tb = document.getElementById("expTableBody");
+      if (!tb) return;
+      if (!invState.expenses.length) {
+        tb.innerHTML = `<tr><td colspan="5" class="py-5 text-center text-[#645E56]">এখনো কোনো খরচ যোগ করা হয়নি।</td></tr>`;
+        return;
+      }
+      tb.innerHTML = invState.expenses.map(ex => `
+        <tr>
+          <td class="py-2 text-[#645E56]">${ex.date || ""}</td>
+          <td class="py-2"><span class="px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[10px] font-semibold">${ex.category || "Other"}</span></td>
+          <td class="py-2 font-medium text-[#1F1D1A]">${ex.title || ""} ${ex.note ? `<div class="text-[10px] text-[#645E56]">${ex.note}</div>` : ""}</td>
+          <td class="py-2 font-bold text-rose-700">৳${Number(ex.amount || 0).toLocaleString()}</td>
+          <td class="py-2 text-right"><button type="button" data-exp-del="${ex.id}" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">Delete</button></td>
+        </tr>`).join("");
+      tb.querySelectorAll("[data-exp-del]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const r = await fetch(`/api/expenses/${encodeURIComponent(btn.dataset.expDel)}?key=${encodeURIComponent(adminKey)}`, { method: "DELETE" });
+          if (r.ok) { showToast("Expense deleted."); loadInventoryData(); }
+        });
+      });
     }
 
     function renderInventorySummaries() {
@@ -4300,6 +4413,7 @@
         document.getElementById("invSubDashboard")?.classList.toggle("hidden", t !== "dashboard");
         document.getElementById("invSubInward")?.classList.toggle("hidden", t !== "inward");
         document.getElementById("invSubOutward")?.classList.toggle("hidden", t !== "outward");
+        document.getElementById("invSubExpenses")?.classList.toggle("hidden", t !== "expenses");
       });
     });
 
@@ -4318,6 +4432,47 @@
         renderInventoryTable();
       });
     });
+    
+    document.getElementById("invProfitModeBtn")?.addEventListener("click", () => {
+      invState.showAfterExpenses = !invState.showAfterExpenses;
+      const btn = document.getElementById("invProfitModeBtn");
+      if (btn) {
+        btn.textContent = invState.showAfterExpenses ? "লাভ ভিউ: খরচ বাদে (Net Profit)" : "লাভ ভিউ: খরচ ছাড়া (Gross Profit)";
+        btn.className = invState.showAfterExpenses
+          ? "px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold"
+          : "px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-semibold";
+      }
+      renderInvKpis();
+    });
+
+    document.getElementById("addExpenseBtn")?.addEventListener("click", async () => {
+      const payload = {
+        date: document.getElementById("expDateInp")?.value || "",
+        category: document.getElementById("expCatInp")?.value || "Other",
+        title: (document.getElementById("expTitleInp")?.value || "").trim(),
+        amount: Number(document.getElementById("expAmtInp")?.value) || 0,
+        note: (document.getElementById("expNoteInp")?.value || "").trim()
+      };
+      if (!payload.title || payload.amount <= 0) {
+        showToast("খরচের নাম এবং টাকার পরিমাণ লিখুন।");
+        return;
+      }
+      const res = await fetch(`/api/expenses?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        document.getElementById("expTitleInp").value = "";
+        document.getElementById("expAmtInp").value = "";
+        document.getElementById("expNoteInp").value = "";
+        showToast("Expense added & profit recalculated!");
+        await loadInventoryData();
+      } else {
+        showToast("Failed to add expense.");
+      }
+    });
+
     document.querySelector('[data-tab="inventoryTab"]')?.addEventListener("click", loadInventoryData);
 
   </script>

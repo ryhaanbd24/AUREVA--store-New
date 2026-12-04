@@ -1947,28 +1947,34 @@
       if (Array.isArray(cfg.exploreCategories) && cfg.exploreCategories.length > 0) {
         const grid = document.getElementById("exploreCategoryGrid");
         if (grid) {
-          const autoRotate = cfg.exploreAutoRotate === true || cfg.exploreAutoRotate === "true";
+          const autoRotate = cfg.exploreAutoRotate === true || cfg.exploreAutoRotate === "true" || cfg.exploreAutoRotate === "on";
           const rotateMs = Math.max(1500, Number(cfg.exploreRotateMs) || 3000);
           const catPools = [];
           grid.innerHTML = cfg.exploreCategories.map((c, cIdx) => {
             const catKey = String(c.category || "").trim().toLowerCase();
             const manualImgs = [c.imageUrl, c.imageUrl2, c.imageUrl3].map(x => String(x || "").trim()).filter(Boolean);
             const selectedIds = Array.isArray(c.selectedProductIds) ? c.selectedProductIds : [];
+            const cardMode = c.displayMode || "auto"; // "auto" | "manual"
             let prodPool = [];
-            if (selectedIds.length > 0) {
-              prodPool = selectedIds.map(pid => PRODUCTS.find(p => p.id === pid)).filter(Boolean);
-            } else if (autoRotate || c.autoProducts) {
-              prodPool = PRODUCTS.filter(p => !catKey || catKey === "all" || String(p.category || "").toLowerCase().includes(catKey) || catKey.includes(String(p.category || "").toLowerCase()));
+            if (cardMode !== "manual") {
+              if (selectedIds.length > 0) {
+                prodPool = selectedIds.map(pid => PRODUCTS.find(p => p.id === pid)).filter(Boolean);
+              } else if (autoRotate || c.autoProducts) {
+                prodPool = PRODUCTS.filter(p => !catKey || catKey === "all" || String(p.category || "").toLowerCase().includes(catKey) || catKey.includes(String(p.category || "").toLowerCase()));
+              }
             }
             const poolImgs = prodPool.map(p => ({
               src: p.imageUrl || (Array.isArray(p.images) && p.images[0]) || IMG_MAP[p.category] || IMG_MAP.Serum,
               label: `${p.brand ? p.brand + " " : ""}${p.name || ""}`.trim()
             })).filter(x => x.src);
             const fallbackPool = manualImgs.map(src => ({ src, label: c.title || "" }));
-            const finalPool = (poolImgs.length > 0 && (selectedIds.length > 0 || autoRotate || c.autoProducts))
+            const finalPool = (cardMode !== "manual" && poolImgs.length > 0 && (selectedIds.length > 0 || autoRotate || c.autoProducts))
               ? poolImgs
               : (fallbackPool.length ? fallbackPool : [{ src: IMG_MAP[c.category] || IMG_MAP.Serum, label: c.title || "" }]);
-            catPools[cIdx] = { pool: finalPool, offset: 0, slots: manualImgs.length >= 3 ? 3 : manualImgs.length === 2 ? 2 : (finalPool.length >= 2 && selectedIds.length >= 2 ? Math.min(3, selectedIds.length) : 1) };
+            const slotCount = cardMode === "manual"
+              ? Math.max(1, Math.min(3, manualImgs.length || 1))
+              : (manualImgs.length >= 3 ? 3 : manualImgs.length === 2 ? 2 : (finalPool.length >= 2 && (selectedIds.length >= 2 || autoRotate) ? Math.min(3, finalPool.length) : 1));
+            catPools[cIdx] = { pool: finalPool, offset: 0, slots: slotCount };
 
             const initImgs = [];
             for (let s = 0; s < catPools[cIdx].slots; s++) {
