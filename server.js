@@ -33,6 +33,7 @@ const COUPONS_FILE = path.join(DATA_DIR, "coupons.json");
 const CUSTOMERS_FILE = path.join(DATA_DIR, "customers.json");
 const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
 const ABANDONED_FILE = path.join(DATA_DIR, "abandoned-carts.json");
+const INVENTORY_LOGS_FILE = path.join(DATA_DIR, "inventory-logs.json");
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -59,7 +60,8 @@ const REDIS_MAP = {
   [COUPONS_FILE]: "aureva:coupons",
   [CUSTOMERS_FILE]: "aureva:customers",
   [VISITORS_FILE]: "aureva:visitors",
-  [ABANDONED_FILE]: "aureva:abandoned"
+  [ABANDONED_FILE]: "aureva:abandoned",
+  [INVENTORY_LOGS_FILE]: "aureva:inventory_logs"
 };
 
 function hasUpstash() {
@@ -485,12 +487,116 @@ Return ONLY valid JSON with these exact keys:
   }
 });
 
+
+// Inventory Management System APIs
+app.get("/api/inventory", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const products = getProducts();
+  const logs = readJson(INVENTORY_LOGS_FILE, []);
+  let totalUnits = 0, lowStockCount = 0, outOfStockCount = 0, totalCostValue = 0, totalRetailValue = 0;
+  products.forEach(p => {
+    const st = Math.max(0, Number(p.stock) || 0);
+    const thresh = Math.max(0, Number(p.lowStockThreshold ?? 5));
+    const cost = Math.max(0, Number(p.costPrice) || 0);
+    const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
+    totalUnits += st;
+    if (st === 0) outOfStockCount += 1;
+    else if (st <= thresh) lowStockCount += 1;
+    totalCostValue += st * cost;
+    totalRetailValue += st * sell;
+  });
+  res.json({
+    products,
+    logs,
+    summary: {
+      totalSkus: products.length,
+      totalUnits,
+      lowStockCount,
+      outOfStockCount,
+      totalCostValue,
+      totalRetailValue,
+      potentialProfit: Math.max(0, totalRetailValue - totalCostValue)
+    }
+  });
+});
+
+app.post("/api/inventory/adjust", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { productId, mode, qty, type, costPrice, lowStockThreshold, supplier, note } = req.body || {};
+  const products = getProducts();
+  const idx = products.findIndex(p => p.id === productId);
+  if (idx === -1) return res.status(404).json({ error: "Product not found" });
+  const prod = products[idx];
+  const prevStock = Math.max(0, Number(prod.stock) || 0);
+  const q = Math.max(0, Number(qty) || 0);
+  let nextStock = prevStock;
+  if (mode === "add") nextStock = prevStock + q;
+  else if (mode === "subtract") nextStock = Math.max(0, prevStock - q);
+  else nextStock = q;
+  prod.stock = nextStock;
+  if (costPrice !== undefined && costPrice !== "" && !Number.isNaN(Number(costPrice))) prod.costPrice = Math.max(0, Number(costPrice));
+  if (lowStockThreshold !== undefined && lowStockThreshold !== "" && !Number.isNaN(Number(lowStockThreshold))) prod.lowStockThreshold = Math.max(0, Number(lowStockThreshold));
+  if (supplier !== undefined) prod.supplier = String(supplier).trim();
+  writeJson(PRODUCTS_FILE, products);
+  const delta = nextStock - prevStock;
+  const logEntry = {
+    productId: prod.id,
+    sku: prod.sku || "",
+    productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+    type: String(type || (delta >= 0 ? "RESTOCK" : "ADJUSTMENT")).toUpperCase(),
+    delta,
+    previousStock: prevStock,
+    newStock: nextStock,
+    note: String(note || "").trim() || (mode === "add" ? "Manual Restock" : mode === "subtract" ? "Stock Deduction" : "Stock Count Audit")
+  };
+  appendInventoryLog(logEntry);
+  res.json({ status: "success", product: prod, log: logEntry });
+});
+
+app.post("/api/inventory/bulk-update", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const updates = Array.isArray(req.body?.updates) ? req.body.updates : [];
+  if (!updates.length) return res.status(400).json({ error: "No updates provided" });
+  const products = getProducts();
+  let updatedCount = 0;
+  updates.forEach(u => {
+    const prod = products.find(p => p.id === u.id);
+    if (!prod) return;
+    const prevStock = Math.max(0, Number(prod.stock) || 0);
+    if (u.stock !== undefined && u.stock !== "" && !Number.isNaN(Number(u.stock))) {
+      const nextStock = Math.max(0, Number(u.stock));
+      if (nextStock !== prevStock) {
+        prod.stock = nextStock;
+        appendInventoryLog({
+          productId: prod.id,
+          sku: prod.sku || "",
+          productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+          type: "ADJUSTMENT",
+          delta: nextStock - prevStock,
+          previousStock: prevStock,
+          newStock: nextStock,
+          note: "Inline Bulk Inventory Save"
+        });
+      }
+    }
+    if (u.costPrice !== undefined && u.costPrice !== "" && !Number.isNaN(Number(u.costPrice))) prod.costPrice = Math.max(0, Number(u.costPrice));
+    if (u.lowStockThreshold !== undefined && u.lowStockThreshold !== "" && !Number.isNaN(Number(u.lowStockThreshold))) prod.lowStockThreshold = Math.max(0, Number(u.lowStockThreshold));
+    if (u.supplier !== undefined) prod.supplier = String(u.supplier).trim();
+    updatedCount += 1;
+  });
+  writeJson(PRODUCTS_FILE, products);
+  res.json({ status: "success", updatedCount });
+});
+
 app.get("/api/health", (req, res) => {
   const s = getSettings();
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v88",
+    build: "v89",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1088,7 +1194,18 @@ async function sendFbCapiEvent(eventName, { orderRef, total, phone, email, items
   }
 }
 
-function enrichOrderItems(rawItems) {
+function appendInventoryLog(entry) {
+  const logs = readJson(INVENTORY_LOGS_FILE, []);
+  logs.unshift({
+    id: "INV-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    createdAt: new Date().toISOString(),
+    ...entry
+  });
+  if (logs.length > 500) logs.length = 500;
+  writeJson(INVENTORY_LOGS_FILE, logs);
+}
+
+function enrichOrderItems(rawItems, orderRef = "") {
   const products = getProducts();
   let modifiedStock = false;
   const enriched = (Array.isArray(rawItems) ? rawItems : []).map(it => {
@@ -1096,8 +1213,23 @@ function enrichOrderItems(rawItems) {
     const qty = Math.max(1, Number(it.qty) || 1);
     const unitCost = prod ? (Number(prod.costPrice) || 0) : 0;
     if (prod && Number(prod.stock) > 0) {
-      prod.stock = Math.max(0, Number(prod.stock) - qty);
+      const prevStock = Number(prod.stock) || 0;
+      const nextStock = Math.max(0, prevStock - qty);
+      const deducted = prevStock - nextStock;
+      prod.stock = nextStock;
       modifiedStock = true;
+      if (deducted > 0) {
+        appendInventoryLog({
+          productId: prod.id,
+          sku: prod.sku || "",
+          productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+          type: "SALE",
+          delta: -deducted,
+          previousStock: prevStock,
+          newStock: nextStock,
+          note: orderRef ? `Order ${orderRef}` : "Customer Order"
+        });
+      }
     }
     return { ...it, qty, costPrice: unitCost, lineCost: unitCost * qty };
   });
@@ -1572,6 +1704,31 @@ app.post("/api/orders/:orderRef/delivery-status", (req, res) => {
   orders[idx].deliveryStatus = nextStatus;
   if (nextStatus === "DELIVERED" && !orders[idx].deliveredAt) orders[idx].deliveredAt = new Date().toISOString();
   if (orders[idx].courier) orders[idx].courier.status = nextStatus === "DELIVERED" ? "delivered" : nextStatus.toLowerCase();
+  if ((nextStatus === "CANCELLED" || nextStatus === "RETURNED") && !orders[idx].stockRestored && Array.isArray(orders[idx].items)) {
+    const prods = getProducts();
+    let changed = false;
+    orders[idx].items.forEach(it => {
+      const prod = prods.find(p => p.id === it.id);
+      const qty = Math.max(1, Number(it.qty) || 1);
+      if (prod) {
+        const prevStock = Number(prod.stock) || 0;
+        prod.stock = prevStock + qty;
+        changed = true;
+        appendInventoryLog({
+          productId: prod.id,
+          sku: prod.sku || "",
+          productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+          type: "RETURN",
+          delta: qty,
+          previousStock: prevStock,
+          newStock: prod.stock,
+          note: `Restored (${nextStatus}) - Order ${orders[idx].orderRef}`
+        });
+      }
+    });
+    if (changed) writeJson(PRODUCTS_FILE, prods);
+    orders[idx].stockRestored = true;
+  }
   writeJson(ORDERS_FILE, orders);
   res.json({ status: "success", order: orders[idx] });
 });
@@ -1721,10 +1878,11 @@ app.post("/api/orders/cod", async (req, res) => {
     return res.status(400).json({ status: "error", message: "Missing required order fields." });
   }
 
-  const enrichedItems = enrichOrderItems(items);
+  const finalRef = orderRef || "ORD-" + Math.floor(1000 + Math.random() * 9000);
+  const enrichedItems = enrichOrderItems(items, finalRef);
   const orders = readJson(ORDERS_FILE, []);
   const record = {
-    orderRef: orderRef || "ORD-" + Math.floor(1000 + Math.random() * 9000),
+    orderRef: finalRef,
     paymentMethod: "COD",
     paymentStatus: "PENDING_COD",
     name,
