@@ -267,46 +267,61 @@
       </section>
 
       
-      <!-- TAB: INVENTORY MANAGEMENT SYSTEM -->
-      <section id="inventoryTab" class="tab-panel hidden space-y-6">
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- TAB: INVENTORY MANAGEMENT SYSTEM (ENTERPRISE) -->
+      <section id="inventoryTab" class="tab-panel hidden space-y-5">
+        <!-- Enterprise KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-[#645E56]">Total SKUs</p>
-            <p id="invKpiSkus" class="text-2xl font-bold text-[#1F1D1A] mt-1">0</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">মোট বিক্রয় (Sold)</p>
+            <p id="invKpiSoldRev" class="text-xl font-bold text-emerald-700 mt-1">৳0</p>
+            <p id="invKpiSoldUnits" class="text-[11px] text-[#645E56] mt-0.5">0 units • Profit ৳0</p>
           </div>
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-[#645E56]">Units in Stock</p>
-            <p id="invKpiUnits" class="text-2xl font-bold text-[#1F1D1A] mt-1">0</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">ইনভেন্টরি (ক্রয়মূল্যে)</p>
+            <p id="invKpiCostVal" class="text-xl font-bold text-[#1F1D1A] mt-1">৳0</p>
+            <p id="invKpiValue" class="text-[10px] text-[#645E56] mt-0.5">Retail: ৳0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">সম্ভাব্য গ্রস লাভ</p>
+            <p id="invKpiProfit" class="text-xl font-bold text-emerald-800 mt-1">৳0</p>
+            <p id="invKpiMargin" class="text-[10px] text-emerald-700 mt-0.5">Avg Margin: 0%</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">মজুত ইউনিট (Stock)</p>
+            <p id="invKpiUnits" class="text-xl font-bold text-[#1F1D1A] mt-1">0</p>
+            <p id="invKpiSkus" class="text-[10px] text-[#645E56] mt-0.5">0 active SKUs</p>
           </div>
           <div class="bg-white rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Low Stock Alerts</p>
-            <p id="invKpiLow" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-amber-800">রি-অর্ডার অ্যালার্ট</p>
+            <p id="invKpiLow" class="text-xl font-bold text-amber-700 mt-1">0</p>
+            <p class="text-[10px] text-amber-700 mt-0.5">Low stock SKUs</p>
           </div>
           <div class="bg-white rounded-2xl border border-rose-200 bg-rose-50/40 p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-rose-800">Out of Stock</p>
-            <p id="invKpiOut" class="text-2xl font-bold text-rose-700 mt-1">0</p>
-          </div>
-          <div class="col-span-2 lg:col-span-1 bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Stock Value (Cost / Retail)</p>
-            <p id="invKpiValue" class="text-sm font-bold text-emerald-800 mt-1">৳0 / ৳0</p>
-            <p id="invKpiProfit" class="text-[11px] text-emerald-700 mt-0.5">Est. Profit: ৳0</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-rose-800">স্টক আউট</p>
+            <p id="invKpiOut" class="text-xl font-bold text-rose-700 mt-1">0</p>
+            <p class="text-[10px] text-rose-700 mt-0.5">Out of stock</p>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="font-semibold text-base text-[#1F1D1A]">Inventory Stock Control</h2>
-              <p class="text-xs text-[#645E56]">অর্ডার হলে অটোমেটিক স্টক কমবে এবং ক্যানসেল/রিটার্ন হলে অটোমেটিক ফেরত আসবে। এখান থেকে সরাসরি স্টক, ক্রয়মূল্য ও Alert লিমিট আপডেট করুন।</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="invExportCsvBtn" type="button" class="px-3.5 py-2 rounded-full border border-[#DFD5C3] bg-[#FAF7F2] text-xs font-semibold text-[#1F1D1A] hover:bg-[#EFE8D8]">Export CSV</button>
-              <button id="invBulkSaveBtn" type="button" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Save Inline Changes</button>
-            </div>
+        <!-- Enterprise Sub-Tabs + Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-[#E6DEC8] p-3">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" data-inv-subtab="master" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold">মাস্টার ইনভেন্টরি</button>
+            <button type="button" data-inv-subtab="dashboard" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">ক্যাটাগরি ও ব্র্যান্ড</button>
+            <button type="button" data-inv-subtab="inward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">স্টক ইনওয়ার্ড লগ</button>
+            <button type="button" data-inv-subtab="outward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সেলস ও আউটওয়ার্ড লগ</button>
           </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button id="invSyncSheetBtn" type="button" class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">Sync Master Sheet Data</button>
+            <button id="invExportCsvBtn" type="button" class="px-3 py-1.5 rounded-full border border-[#DFD5C3] bg-[#FAF7F2] font-semibold hover:bg-[#EFE8D8]">Export CSV</button>
+            <button id="invBulkSaveBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save Inline Changes</button>
+          </div>
+        </div>
 
+        <!-- SUBTAB 1: MASTER INVENTORY -->
+        <div id="invSubMaster" class="inv-subpanel bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
           <div class="flex flex-wrap items-center gap-2">
-            <input id="invSearchInput" type="text" placeholder="Search Name, Brand, SKU or Supplier..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
+            <input id="invSearchInput" type="text" placeholder="Search Name, Brand, SKU, Shelf or Supplier..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs" />
             <select id="invCategoryFilter" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] text-xs">
               <option value="ALL">All Categories</option>
               <option value="Cleanser">Cleanser</option>
@@ -314,13 +329,14 @@
               <option value="Cream">Cream</option>
               <option value="Sunscreen">Sunscreen</option>
               <option value="Toner">Toner</option>
+              <option value="Body Care">Body Care</option>
               <option value="Mask">Mask</option>
             </select>
             <div class="flex items-center gap-1 text-xs">
               <button type="button" data-inv-filter="ALL" class="inv-filter-btn px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold">All</button>
               <button type="button" data-inv-filter="LOW" class="inv-filter-btn px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">Low Stock</button>
               <button type="button" data-inv-filter="OUT" class="inv-filter-btn px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">Out of Stock</button>
-              <button type="button" data-inv-filter="IN" class="inv-filter-btn px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">In Stock</button>
+              <button type="button" data-inv-filter="IN" class="inv-filter-btn px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">Healthy</button>
             </div>
           </div>
 
@@ -330,12 +346,15 @@
                 <tr class="border-b border-[#E6DEC8] text-[#645E56] uppercase text-[10px]">
                   <th class="py-2 pr-3">Product</th>
                   <th class="py-2 px-2">SKU</th>
-                  <th class="py-2 px-2">Status</th>
-                  <th class="py-2 px-2">Stock Qty</th>
+                  <th class="py-2 px-2">Health</th>
+                  <th class="py-2 px-2">Sold (Qty / ৳)</th>
+                  <th class="py-2 px-2">Stock</th>
                   <th class="py-2 px-2">Cost (৳)</th>
                   <th class="py-2 px-2">Sell (৳)</th>
+                  <th class="py-2 px-2">Margin</th>
                   <th class="py-2 px-2">Alert &le;</th>
-                  <th class="py-2 px-2">Supplier</th>
+                  <th class="py-2 px-2">Expiry</th>
+                  <th class="py-2 px-2">Shelf</th>
                   <th class="py-2 pl-2 text-right">Action</th>
                 </tr>
               </thead>
@@ -344,24 +363,67 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="font-semibold text-base text-[#1F1D1A]">Stock Movement &amp; Audit History</h3>
-              <p class="text-xs text-[#645E56]">প্রতিটি Restock, Order Sale, Return ও Manual Adjustment-এর সম্পূর্ণ হিসাব।</p>
+        <!-- SUBTAB 2: CATEGORY & BRAND SUMMARY -->
+        <div id="invSubDashboard" class="inv-subpanel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">ক্যাটাগরিভিত্তিক স্টক ও ইনভেস্টমেন্ট (Category Summary)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase">
+                    <th class="py-2">Category</th><th class="py-2">SKUs</th><th class="py-2">Units</th><th class="py-2">Cost Val</th><th class="py-2">Retail Val</th><th class="py-2">Sold</th>
+                  </tr>
+                </thead>
+                <tbody id="invCatSummaryBody" class="divide-y divide-[#EFE8D8]"></tbody>
+              </table>
             </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">ব্র্যান্ডভিত্তিক ইনভেন্টরি (Brand Distribution)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase">
+                    <th class="py-2">Brand</th><th class="py-2">SKUs</th><th class="py-2">Units</th><th class="py-2">Stock Value</th><th class="py-2">Alerts</th><th class="py-2">Sold</th>
+                  </tr>
+                </thead>
+                <tbody id="invBrandSummaryBody" class="divide-y divide-[#EFE8D8]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 3: STOCK INWARD LOG -->
+        <div id="invSubInward" class="inv-subpanel hidden bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm text-[#1F1D1A]">স্টক ইনওয়ার্ড লগ (Purchase &amp; Restock Entries)</h3>
             <button id="invRefreshBtn" type="button" class="px-3.5 py-1.5 rounded-full border border-[#DFD5C3] text-xs font-semibold hover:bg-[#FAF7F2]">Refresh</button>
           </div>
-          <div class="overflow-x-auto max-h-80 overflow-y-auto">
+          <div class="overflow-x-auto max-h-96 overflow-y-auto">
             <table class="w-full text-xs text-left border-collapse">
               <thead>
-                <tr class="border-b border-[#E6DEC8] text-[#645E56] uppercase text-[10px] sticky top-0 bg-white">
+                <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase sticky top-0 bg-white">
+                  <th class="py-2">Date</th><th class="py-2">Supplier / Invoice</th><th class="py-2">Product</th><th class="py-2">Qty</th><th class="py-2">Unit Cost</th><th class="py-2">Total Bill</th><th class="py-2">Batch / Expiry</th>
+                </tr>
+              </thead>
+              <tbody id="invInwardBody" class="divide-y divide-[#EFE8D8]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUBTAB 4: STOCK OUTWARD & SALES LOG -->
+        <div id="invSubOutward" class="inv-subpanel hidden bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+          <h3 class="font-semibold text-sm text-[#1F1D1A]">স্টক আউটওয়ার্ড ও সেলস লগ (Website Orders &amp; Manual Adjustments)</h3>
+          <div class="overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase sticky top-0 bg-white">
                   <th class="py-2 pr-3">Date &amp; Time</th>
-                  <th class="py-2 px-2">Type</th>
+                  <th class="py-2 px-2">Type / Channel</th>
                   <th class="py-2 px-2">Product / SKU</th>
                   <th class="py-2 px-2">Change</th>
                   <th class="py-2 px-2">Stock</th>
-                  <th class="py-2 pl-2">Note</th>
+                  <th class="py-2 pl-2">Note / Customer</th>
                 </tr>
               </thead>
               <tbody id="invLogsBody" class="divide-y divide-[#EFE8D8]"></tbody>
@@ -383,7 +445,8 @@
             <div>
               <label class="block text-[#645E56] mb-1">Action Type</label>
               <select id="invAdjMode" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
-                <option value="add" data-type="RESTOCK">+ Restock (New Shipment)</option>
+                <option value="add" data-type="RESTOCK">+ Stock Inward (New Purchase)</option>
+                <option value="subtract" data-type="MANUAL_SALE">- Manual Sale (FB / IG / WhatsApp)</option>
                 <option value="set" data-type="ADJUSTMENT">= Set Exact Count (Audit)</option>
                 <option value="subtract" data-type="DAMAGED">- Damaged / Expired</option>
                 <option value="add" data-type="RETURN">+ Customer Return</option>
@@ -402,9 +465,23 @@
               <input id="invAdjThresh" type="number" min="0" value="5" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
             </div>
           </div>
-          <div>
-            <label class="block text-[#645E56] mb-1">Supplier Name (Optional)</label>
-            <input id="invAdjSupplier" type="text" placeholder="e.g. Seoul Wholesale BD" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[#645E56] mb-1">Supplier Name</label>
+              <input id="invAdjSupplier" type="text" placeholder="Skin Care BD Wholesale" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Storage Location / Shelf</label>
+              <input id="invAdjShelf" type="text" placeholder="e.g. Shelf-A1" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Expiry Date</label>
+              <input id="invAdjExpiry" type="date" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Invoice / Batch / Channel</label>
+              <input id="invAdjInvoice" type="text" placeholder="e.g. BAT-2026 / FB Page" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
           </div>
           <div>
             <label class="block text-[#645E56] mb-1">Reason / Batch Note</label>
@@ -673,9 +750,21 @@
           </div>
 
 <div class="pt-3 border-t border-[#EFE8D8] space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-semibold text-sm text-[#1F1D1A]">Explore by Category Cards (Add / Edit)</h3>
-              <button id="addExploreCatBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">+ Add Category Card</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold cursor-pointer">
+                  <input id="exploreAutoRotateToggle" name="exploreAutoRotate" type="checkbox" class="accent-emerald-700" />
+                  <span>Auto-Rotate Category Products</span>
+                </label>
+                <select id="exploreRotateMs" name="exploreRotateMs" class="px-2.5 py-1.5 rounded-full border border-[#DFD5C3] bg-white text-xs">
+                  <option value="2000">Every 2s</option>
+                  <option value="3000" selected>Every 3s</option>
+                  <option value="4000">Every 4s</option>
+                  <option value="6000">Every 6s</option>
+                </select>
+                <button id="addExploreCatBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">+ Add Category Card</button>
+              </div>
             </div>
             <div id="exploreCatsManager" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
           </div>
@@ -1918,6 +2007,8 @@
             { title: "Creams & Barrier Care", subtitle: "Ceramide, Cica & Dynasty", category: "Cream", imageUrl: "/assets/cream.jpg" },
             { title: "Sunscreens & Body", subtitle: "No White Cast & Glow", category: "Sunscreen", imageUrl: "/assets/sunscreen.jpg" }
           ];
+          if (document.getElementById("exploreAutoRotateToggle")) document.getElementById("exploreAutoRotateToggle").checked = siteCfg.exploreAutoRotate === true || siteCfg.exploreAutoRotate === "true";
+          if (document.getElementById("exploreRotateMs") && siteCfg.exploreRotateMs) document.getElementById("exploreRotateMs").value = String(siteCfg.exploreRotateMs);
           exploreCategoriesList = (Array.isArray(siteCfg.exploreCategories) && siteCfg.exploreCategories.length > 0)
             ? siteCfg.exploreCategories.slice()
             : DEFAULT_EXPLORE_CATS.map(x => ({ ...x }));
@@ -3278,6 +3369,18 @@
           ${slotRow("imageUrl", "Photo 1 (Main)")}
           ${slotRow("imageUrl2", "Photo 2 (Side-by-Side)")}
           ${slotRow("imageUrl3", "Photo 3 (Side-by-Side)")}
+          <details class="pt-1 border-t border-[#E6DEC8]">
+            <summary class="cursor-pointer font-semibold text-[#1F1D1A] text-[11px] select-none">Select Individual Products (${Array.isArray(c.selectedProductIds) ? c.selectedProductIds.length : 0} selected — empty = all in category)</summary>
+            <div class="mt-2 max-h-36 overflow-y-auto space-y-1 bg-white p-2 rounded-lg border border-[#DFD5C3]">
+              ${(window.__adminAllProducts || []).map(p => {
+                const checked = Array.isArray(c.selectedProductIds) && c.selectedProductIds.includes(p.id) ? "checked" : "";
+                return `<label class="flex items-center gap-1.5 text-[11px] cursor-pointer hover:bg-[#FAF7F2] px-1 py-0.5 rounded">
+                  <input type="checkbox" data-ec-prod-idx="${i}" value="${p.id}" ${checked} class="accent-[#1F1D1A]" />
+                  <span class="truncate">${p.brand ? p.brand + " " : ""}${p.name || ""} <span class="text-[#645E56]">(${p.category || ""})</span></span>
+                </label>`;
+              }).join("")}
+            </div>
+          </details>
         </div>`;
       }).join("");
       box.querySelectorAll(".ec-inp").forEach(inp => {
@@ -3326,6 +3429,15 @@
           const slot = btn.dataset.ecSlot;
           if (exploreCategoriesList[idx] && slot) exploreCategoriesList[idx][slot] = "";
           renderExploreCatsManager();
+        });
+      });
+      box.querySelectorAll("[data-ec-prod-idx]").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const idx = Number(cb.dataset.ecProdIdx);
+          if (!exploreCategoriesList[idx]) return;
+          const set = new Set(Array.isArray(exploreCategoriesList[idx].selectedProductIds) ? exploreCategoriesList[idx].selectedProductIds : []);
+          if (cb.checked) set.add(cb.value); else set.delete(cb.value);
+          exploreCategoriesList[idx].selectedProductIds = Array.from(set);
         });
       });
       box.querySelectorAll("[data-ec-del]").forEach(btn => {
@@ -3892,9 +4004,9 @@
     if (adminKey) loadDashboard();
 
     // ============================================================
-    // INVENTORY MANAGEMENT SYSTEM JS
+    // INVENTORY MANAGEMENT SYSTEM JS (ENTERPRISE)
     // ============================================================
-    let invState = { products: [], logs: [], filter: "ALL" };
+    let invState = { products: [], logs: [], categorySummary: [], brandSummary: [], filter: "ALL" };
 
     async function loadInventoryData() {
       try {
@@ -3903,17 +4015,52 @@
         const data = await res.json();
         invState.products = Array.isArray(data.products) ? data.products : [];
         invState.logs = Array.isArray(data.logs) ? data.logs : [];
+        invState.categorySummary = Array.isArray(data.categorySummary) ? data.categorySummary : [];
+        invState.brandSummary = Array.isArray(data.brandSummary) ? data.brandSummary : [];
         const s = data.summary || {};
-        document.getElementById("invKpiSkus").textContent = s.totalSkus || 0;
+        document.getElementById("invKpiSoldRev").textContent = `৳${Number(s.totalSoldRevenue || 0).toLocaleString()}`;
+        document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} sold • Profit ৳${Number(s.totalSoldProfit || 0).toLocaleString()}`;
+        document.getElementById("invKpiCostVal").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()}`;
+        document.getElementById("invKpiValue").textContent = `Retail: ৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
+        document.getElementById("invKpiProfit").textContent = `৳${Number(s.potentialProfit || 0).toLocaleString()}`;
+        const marginPct = s.totalRetailValue > 0 ? ((s.potentialProfit / s.totalRetailValue) * 100).toFixed(1) : "0.0";
+        document.getElementById("invKpiMargin").textContent = `Avg Margin: ${marginPct}%`;
         document.getElementById("invKpiUnits").textContent = (s.totalUnits || 0).toLocaleString();
+        document.getElementById("invKpiSkus").textContent = `${s.totalSkus || 0} active SKUs`;
         document.getElementById("invKpiLow").textContent = s.lowStockCount || 0;
         document.getElementById("invKpiOut").textContent = s.outOfStockCount || 0;
-        document.getElementById("invKpiValue").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()} / ৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
-        document.getElementById("invKpiProfit").textContent = `Est. Profit: ৳${Number(s.potentialProfit || 0).toLocaleString()}`;
         renderInventoryTable();
+        renderInventorySummaries();
         renderInventoryLogs();
       } catch (err) {
         console.error("Inventory load error:", err);
+      }
+    }
+
+    function renderInventorySummaries() {
+      const cb = document.getElementById("invCatSummaryBody");
+      if (cb) {
+        cb.innerHTML = invState.categorySummary.map(c => `
+          <tr>
+            <td class="py-2 font-semibold text-[#1F1D1A]">${c.category}</td>
+            <td class="py-2">${c.skus}</td>
+            <td class="py-2">${c.units}</td>
+            <td class="py-2">৳${Number(c.costValue || 0).toLocaleString()}</td>
+            <td class="py-2">৳${Number(c.retailValue || 0).toLocaleString()}</td>
+            <td class="py-2 font-semibold text-emerald-700">${c.soldQty || 0} (৳${Number(c.soldRevenue || 0).toLocaleString()})</td>
+          </tr>`).join("") || `<tr><td colspan="6" class="py-4 text-center text-[#645E56]">No data</td></tr>`;
+      }
+      const bb = document.getElementById("invBrandSummaryBody");
+      if (bb) {
+        bb.innerHTML = invState.brandSummary.map(b => `
+          <tr>
+            <td class="py-2 font-semibold text-[#1F1D1A]">${b.brand}</td>
+            <td class="py-2">${b.skus}</td>
+            <td class="py-2">${b.units}</td>
+            <td class="py-2">৳${Number(b.costValue || 0).toLocaleString()}</td>
+            <td class="py-2">${b.lowAlerts > 0 ? `<span class="text-amber-700 font-bold">${b.lowAlerts}</span>` : "0"}</td>
+            <td class="py-2 font-semibold text-emerald-700">${b.soldQty || 0} (৳${Number(b.soldRevenue || 0).toLocaleString()})</td>
+          </tr>`).join("") || `<tr><td colspan="6" class="py-4 text-center text-[#645E56]">No data</td></tr>`;
       }
     }
 
@@ -3924,30 +4071,32 @@
       const cat = document.getElementById("invCategoryFilter")?.value || "ALL";
       const rows = invState.products.filter(p => {
         const st = Math.max(0, Number(p.stock) || 0);
-        const thresh = Math.max(0, Number(p.lowStockThreshold ?? 5));
+        const thresh = Math.max(0, Number(p.lowStockThreshold ?? 2));
         if (invState.filter === "OUT" && st !== 0) return false;
         if (invState.filter === "LOW" && !(st > 0 && st <= thresh)) return false;
         if (invState.filter === "IN" && st <= thresh) return false;
         if (cat !== "ALL" && String(p.category || "").toLowerCase() !== cat.toLowerCase()) return false;
         if (q) {
-          const hay = `${p.name || ""} ${p.brand || ""} ${p.sku || ""} ${p.supplier || ""}`.toLowerCase();
+          const hay = `${p.name || ""} ${p.brand || ""} ${p.sku || ""} ${p.supplier || ""} ${p.storageLocation || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-[#645E56]">No matching inventory items.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="py-6 text-center text-[#645E56]">No matching inventory items.</td></tr>`;
         return;
       }
       tbody.innerHTML = rows.map(p => {
         const st = Math.max(0, Number(p.stock) || 0);
-        const thresh = Math.max(0, Number(p.lowStockThreshold ?? 5));
+        const thresh = Math.max(0, Number(p.lowStockThreshold ?? 2));
+        const cost = Math.max(0, Number(p.costPrice) || 0);
         const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
+        const margin = sell > 0 && cost > 0 ? (((sell - cost) / sell) * 100).toFixed(1) + "%" : "-";
         const badge = st === 0
-          ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold text-[10px]">Out of Stock</span>`
+          ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold text-[10px]">স্টক আউট</span>`
           : st <= thresh
-            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">Low Stock</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">In Stock</span>`;
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">রি-অর্ডার</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">পর্যাপ্ত</span>`;
         const img = p.imageUrl || (Array.isArray(p.images) && p.images[0]) || "/assets/hero.jpg";
         return `
           <tr data-inv-row="${p.id}" class="hover:bg-[#FAF7F2]/70">
@@ -3960,21 +4109,24 @@
                 </div>
               </div>
             </td>
-            <td class="py-2 px-2 font-mono text-[11px] text-[#645E56]">${p.sku || "-"}</td>
+            <td class="py-2 px-2 font-mono text-[10px] text-[#645E56]">${p.sku || "-"}</td>
             <td class="py-2 px-2">${badge}</td>
+            <td class="py-2 px-2 font-semibold text-emerald-700 whitespace-nowrap">${p.soldQty || 0} pcs <div class="text-[10px] text-[#645E56]">৳${Number(p.soldRevenue || 0).toLocaleString()}</div></td>
             <td class="py-2 px-2">
               <div class="flex items-center gap-1">
-                <button type="button" data-inv-step="-1" data-inv-id="${p.id}" class="w-6 h-6 rounded border border-[#DFD5C3] bg-white font-bold hover:bg-[#EFE8D8]">-</button>
-                <input type="number" min="0" data-inv-field="stock" data-inv-id="${p.id}" value="${st}" class="inv-cell-inp w-14 text-center px-1 py-1 rounded border border-[#DFD5C3] bg-white font-semibold" />
-                <button type="button" data-inv-step="1" data-inv-id="${p.id}" class="w-6 h-6 rounded border border-[#DFD5C3] bg-white font-bold hover:bg-[#EFE8D8]">+</button>
+                <button type="button" data-inv-step="-1" data-inv-id="${p.id}" class="w-5 h-6 rounded border border-[#DFD5C3] bg-white font-bold hover:bg-[#EFE8D8]">-</button>
+                <input type="number" min="0" data-inv-field="stock" data-inv-id="${p.id}" value="${st}" class="inv-cell-inp w-12 text-center px-1 py-1 rounded border border-[#DFD5C3] bg-white font-semibold" />
+                <button type="button" data-inv-step="1" data-inv-id="${p.id}" class="w-5 h-6 rounded border border-[#DFD5C3] bg-white font-bold hover:bg-[#EFE8D8]">+</button>
               </div>
             </td>
-            <td class="py-2 px-2"><input type="number" min="0" data-inv-field="costPrice" data-inv-id="${p.id}" value="${Number(p.costPrice) || 0}" class="inv-cell-inp w-16 px-1.5 py-1 rounded border border-[#DFD5C3] bg-white" /></td>
+            <td class="py-2 px-2"><input type="number" min="0" data-inv-field="costPrice" data-inv-id="${p.id}" value="${cost}" class="inv-cell-inp w-14 px-1 py-1 rounded border border-[#DFD5C3] bg-white" /></td>
             <td class="py-2 px-2 font-semibold">৳${sell.toLocaleString()}</td>
-            <td class="py-2 px-2"><input type="number" min="0" data-inv-field="lowStockThreshold" data-inv-id="${p.id}" value="${thresh}" class="inv-cell-inp w-12 text-center px-1 py-1 rounded border border-[#DFD5C3] bg-white" /></td>
-            <td class="py-2 px-2"><input type="text" data-inv-field="supplier" data-inv-id="${p.id}" value="${String(p.supplier || "").replace(/"/g, '&quot;')}" placeholder="Supplier" class="inv-cell-inp w-24 px-1.5 py-1 rounded border border-[#DFD5C3] bg-white" /></td>
+            <td class="py-2 px-2 text-[11px] font-medium text-emerald-700">${margin}</td>
+            <td class="py-2 px-2"><input type="number" min="0" data-inv-field="lowStockThreshold" data-inv-id="${p.id}" value="${thresh}" class="inv-cell-inp w-11 text-center px-1 py-1 rounded border border-[#DFD5C3] bg-white" /></td>
+            <td class="py-2 px-2"><input type="date" data-inv-field="expiryDate" data-inv-id="${p.id}" value="${String(p.expiryDate || "").replace(/"/g, '&quot;')}" class="inv-cell-inp w-28 px-1 py-1 rounded border border-[#DFD5C3] bg-white text-[10px]" /></td>
+            <td class="py-2 px-2"><input type="text" data-inv-field="storageLocation" data-inv-id="${p.id}" value="${String(p.storageLocation || "").replace(/"/g, '&quot;')}" placeholder="Shelf-A1" class="inv-cell-inp w-20 px-1.5 py-1 rounded border border-[#DFD5C3] bg-white text-[11px]" /></td>
             <td class="py-2 pl-2 text-right">
-              <button type="button" data-inv-open="${p.id}" class="px-2.5 py-1 rounded-full bg-[#1F1D1A] text-white text-[11px] font-semibold hover:bg-[#36322D]">+ Restock</button>
+              <button type="button" data-inv-open="${p.id}" class="px-2.5 py-1 rounded-full bg-[#1F1D1A] text-white text-[10px] font-semibold hover:bg-[#36322D] whitespace-nowrap">+ Inward / Sale</button>
             </td>
           </tr>`;
       }).join("");
@@ -3998,26 +4150,40 @@
 
     function renderInventoryLogs() {
       const tbody = document.getElementById("invLogsBody");
-      if (!tbody) return;
-      const logs = invState.logs.slice(0, 100);
-      if (!logs.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-[#645E56]">No stock movements recorded yet.</td></tr>`;
-        return;
+      if (tbody) {
+        const logs = invState.logs.slice(0, 100);
+        tbody.innerHTML = logs.length ? logs.map(l => {
+          const d = Number(l.delta) || 0;
+          const deltaStr = d > 0 ? `<span class="text-emerald-700 font-bold">+${d}</span>` : `<span class="text-rose-600 font-bold">${d}</span>`;
+          const dt = l.createdAt ? new Date(l.createdAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+          return `
+            <tr>
+              <td class="py-2 pr-3 text-[#645E56] whitespace-nowrap">${dt}</td>
+              <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[10px] font-semibold">${l.type || "ADJUST"}</span> ${l.channel ? `<span class="text-[10px] text-[#645E56]">(${l.channel})</span>` : ""}</td>
+              <td class="py-2 px-2 font-medium text-[#1F1D1A]">${l.productName || ""} <span class="text-[10px] text-[#645E56]">(${l.sku || "-"})</span></td>
+              <td class="py-2 px-2">${deltaStr}</td>
+              <td class="py-2 px-2 text-[#645E56]">${l.previousStock ?? 0} → <strong class="text-[#1F1D1A]">${l.newStock ?? 0}</strong></td>
+              <td class="py-2 pl-2 text-[#645E56]">${l.note || ""} ${l.saleAmount ? `• ৳${Number(l.saleAmount).toLocaleString()}` : ""}</td>
+            </tr>`;
+        }).join("") : `<tr><td colspan="6" class="py-5 text-center text-[#645E56]">No outward or adjustment logs yet.</td></tr>`;
       }
-      tbody.innerHTML = logs.map(l => {
-        const d = Number(l.delta) || 0;
-        const deltaStr = d > 0 ? `<span class="text-emerald-700 font-bold">+${d}</span>` : `<span class="text-rose-600 font-bold">${d}</span>`;
-        const dt = l.createdAt ? new Date(l.createdAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-        return `
-          <tr>
-            <td class="py-2 pr-3 text-[#645E56] whitespace-nowrap">${dt}</td>
-            <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[10px] font-semibold">${l.type || "ADJUST"}</span></td>
-            <td class="py-2 px-2 font-medium text-[#1F1D1A]">${l.productName || ""} <span class="text-[10px] text-[#645E56]">(${l.sku || "-"})</span></td>
-            <td class="py-2 px-2">${deltaStr}</td>
-            <td class="py-2 px-2 text-[#645E56]">${l.previousStock ?? 0} → <strong class="text-[#1F1D1A]">${l.newStock ?? 0}</strong></td>
-            <td class="py-2 pl-2 text-[#645E56]">${l.note || ""}</td>
-          </tr>`;
-      }).join("");
+      const inBody = document.getElementById("invInwardBody");
+      if (inBody) {
+        const inLogs = invState.logs.filter(l => l.type === "RESTOCK").slice(0, 100);
+        inBody.innerHTML = inLogs.length ? inLogs.map(l => {
+          const dt = l.createdAt ? new Date(l.createdAt).toLocaleDateString("en-GB") : "";
+          return `
+            <tr>
+              <td class="py-2 text-[#645E56]">${dt}</td>
+              <td class="py-2">${l.supplier || "-"} ${l.invoiceRef ? `<div class="text-[10px] text-[#645E56]">Ref: ${l.invoiceRef}</div>` : ""}</td>
+              <td class="py-2 font-medium">${l.productName || ""}</td>
+              <td class="py-2 text-emerald-700 font-bold">+${l.delta || 0}</td>
+              <td class="py-2">৳${Number(l.unitCost || 0).toLocaleString()}</td>
+              <td class="py-2 font-semibold">৳${Number(l.totalBill || 0).toLocaleString()}</td>
+              <td class="py-2 text-[11px] text-[#645E56]">${l.batchNo || "-"} ${l.expiryDate ? `• Exp: ${l.expiryDate}` : ""}</td>
+            </tr>`;
+        }).join("") : `<tr><td colspan="7" class="py-5 text-center text-[#645E56]">No inward restock entries recorded yet.</td></tr>`;
+      }
     }
 
     function openInvAdjustModal(productId) {
@@ -4026,8 +4192,11 @@
       document.getElementById("invAdjProdId").value = p.id;
       document.getElementById("invAdjustProdInfo").textContent = `${p.brand ? p.brand + " " : ""}${p.name} (${p.sku || "No SKU"}) — Current Stock: ${Number(p.stock) || 0}`;
       document.getElementById("invAdjCost").value = Number(p.costPrice) || "";
-      document.getElementById("invAdjThresh").value = Number(p.lowStockThreshold ?? 5);
+      document.getElementById("invAdjThresh").value = Number(p.lowStockThreshold ?? 2);
       document.getElementById("invAdjSupplier").value = p.supplier || "";
+      document.getElementById("invAdjShelf").value = p.storageLocation || "";
+      document.getElementById("invAdjExpiry").value = p.expiryDate || "";
+      document.getElementById("invAdjInvoice").value = "";
       document.getElementById("invAdjNote").value = "";
       document.getElementById("invAdjustModal").classList.remove("hidden");
     }
@@ -4045,6 +4214,10 @@
         costPrice: document.getElementById("invAdjCost").value,
         lowStockThreshold: document.getElementById("invAdjThresh").value,
         supplier: document.getElementById("invAdjSupplier").value,
+        storageLocation: document.getElementById("invAdjShelf").value,
+        expiryDate: document.getElementById("invAdjExpiry").value,
+        invoiceRef: document.getElementById("invAdjInvoice").value,
+        channel: opt?.dataset?.type === "MANUAL_SALE" ? (document.getElementById("invAdjInvoice").value || "Manual") : "",
         note: document.getElementById("invAdjNote").value
       };
       const res = await fetch(`/api/inventory/adjust?key=${encodeURIComponent(adminKey)}`, {
@@ -4071,7 +4244,8 @@
           stock: tr.querySelector(`input[data-inv-field="stock"]`)?.value,
           costPrice: tr.querySelector(`input[data-inv-field="costPrice"]`)?.value,
           lowStockThreshold: tr.querySelector(`input[data-inv-field="lowStockThreshold"]`)?.value,
-          supplier: tr.querySelector(`input[data-inv-field="supplier"]`)?.value
+          expiryDate: tr.querySelector(`input[data-inv-field="expiryDate"]`)?.value,
+          storageLocation: tr.querySelector(`input[data-inv-field="storageLocation"]`)?.value
         };
       });
       const res = await fetch(`/api/inventory/bulk-update?key=${encodeURIComponent(adminKey)}`, {
@@ -4088,20 +4262,45 @@
       }
     });
 
+    document.getElementById("invSyncSheetBtn")?.addEventListener("click", async () => {
+      const res = await fetch(`/api/inventory/sync-sheet-defaults?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+      if (res.ok) {
+        const d = await res.json();
+        showToast(`Synced Master Sheet data for ${d.updated || 0} products!`);
+        await loadInventoryData();
+      } else {
+        showToast("Failed to sync Master Sheet defaults.");
+      }
+    });
+
     document.getElementById("invExportCsvBtn")?.addEventListener("click", () => {
-      const headers = ["SKU", "Brand", "Name", "Category", "Size", "Stock", "LowAlert", "CostPrice", "SellingPrice", "StockCostValue", "Supplier"];
+      const headers = ["SKU", "Brand", "Name", "Category", "Size", "SoldQty", "SoldRevenue", "Stock", "LowAlert", "CostPrice", "SellingPrice", "StockCostValue", "ExpiryDate", "Shelf", "Supplier"];
       const lines = [headers.join(",")].concat(invState.products.map(p => {
         const st = Math.max(0, Number(p.stock) || 0);
         const cost = Math.max(0, Number(p.costPrice) || 0);
         const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
-        return [p.sku || "", p.brand || "", p.name || "", p.category || "", p.size || "", st, Number(p.lowStockThreshold ?? 5), cost, sell, st * cost, p.supplier || ""]
+        return [p.sku || "", p.brand || "", p.name || "", p.category || "", p.size || "", p.soldQty || 0, p.soldRevenue || 0, st, Number(p.lowStockThreshold ?? 2), cost, sell, st * cost, p.expiryDate || "", p.storageLocation || "", p.supplier || ""]
           .map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
       }));
       const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `aureva-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `aureva-enterprise-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
+    });
+
+    document.querySelectorAll(".inv-subtab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const t = btn.dataset.invSubtab;
+        document.querySelectorAll(".inv-subtab-btn").forEach(b => {
+          const act = b.dataset.invSubtab === t;
+          b.className = act ? "inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold" : "inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]";
+        });
+        document.getElementById("invSubMaster")?.classList.toggle("hidden", t !== "master");
+        document.getElementById("invSubDashboard")?.classList.toggle("hidden", t !== "dashboard");
+        document.getElementById("invSubInward")?.classList.toggle("hidden", t !== "inward");
+        document.getElementById("invSubOutward")?.classList.toggle("hidden", t !== "outward");
+      });
     });
 
     document.getElementById("invSearchInput")?.addEventListener("input", renderInventoryTable);

@@ -1943,15 +1943,40 @@
         const el = document.getElementById("exploreCatTitle");
         if (el) el.textContent = cfg.exploreCatTitle;
       }
+      if (window.__exploreCatTimer) { clearInterval(window.__exploreCatTimer); window.__exploreCatTimer = null; }
       if (Array.isArray(cfg.exploreCategories) && cfg.exploreCategories.length > 0) {
         const grid = document.getElementById("exploreCategoryGrid");
         if (grid) {
-          grid.innerHTML = cfg.exploreCategories.map(c => {
-            const imgs = [c.imageUrl, c.imageUrl2, c.imageUrl3].map(x => String(x || "").trim()).filter(Boolean);
-            const finalImgs = imgs.length ? imgs.slice(0, 3) : [IMG_MAP[c.category] || IMG_MAP.Serum];
-            const mediaHtml = finalImgs.length === 1
-              ? `<div class="aspect-[4/3] overflow-hidden bg-[#F2ECE1]"><img src="${finalImgs[0]}" alt="${c.title || ""}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /></div>`
-              : `<div class="aspect-[4/3] grid ${finalImgs.length === 2 ? "grid-cols-2" : "grid-cols-3"} gap-0.5 overflow-hidden bg-[#E6DEC8]">${finalImgs.map((src, idx) => `<img src="${src}" alt="${c.title || ""} ${idx + 1}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />`).join("")}</div>`;
+          const autoRotate = cfg.exploreAutoRotate === true || cfg.exploreAutoRotate === "true";
+          const rotateMs = Math.max(1500, Number(cfg.exploreRotateMs) || 3000);
+          const catPools = [];
+          grid.innerHTML = cfg.exploreCategories.map((c, cIdx) => {
+            const catKey = String(c.category || "").trim().toLowerCase();
+            const manualImgs = [c.imageUrl, c.imageUrl2, c.imageUrl3].map(x => String(x || "").trim()).filter(Boolean);
+            const selectedIds = Array.isArray(c.selectedProductIds) ? c.selectedProductIds : [];
+            let prodPool = [];
+            if (selectedIds.length > 0) {
+              prodPool = selectedIds.map(pid => PRODUCTS.find(p => p.id === pid)).filter(Boolean);
+            } else if (autoRotate || c.autoProducts) {
+              prodPool = PRODUCTS.filter(p => !catKey || catKey === "all" || String(p.category || "").toLowerCase().includes(catKey) || catKey.includes(String(p.category || "").toLowerCase()));
+            }
+            const poolImgs = prodPool.map(p => ({
+              src: p.imageUrl || (Array.isArray(p.images) && p.images[0]) || IMG_MAP[p.category] || IMG_MAP.Serum,
+              label: `${p.brand ? p.brand + " " : ""}${p.name || ""}`.trim()
+            })).filter(x => x.src);
+            const fallbackPool = manualImgs.map(src => ({ src, label: c.title || "" }));
+            const finalPool = (poolImgs.length > 0 && (selectedIds.length > 0 || autoRotate || c.autoProducts))
+              ? poolImgs
+              : (fallbackPool.length ? fallbackPool : [{ src: IMG_MAP[c.category] || IMG_MAP.Serum, label: c.title || "" }]);
+            catPools[cIdx] = { pool: finalPool, offset: 0, slots: manualImgs.length >= 3 ? 3 : manualImgs.length === 2 ? 2 : (finalPool.length >= 2 && selectedIds.length >= 2 ? Math.min(3, selectedIds.length) : 1) };
+
+            const initImgs = [];
+            for (let s = 0; s < catPools[cIdx].slots; s++) {
+              initImgs.push(finalPool[s % finalPool.length]);
+            }
+            const mediaHtml = initImgs.length === 1
+              ? `<div class="aspect-[4/3] overflow-hidden bg-[#F2ECE1] relative"><img data-ec-img="${cIdx}-0" src="${initImgs[0].src}" alt="${c.title || ""}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-500" />${finalPool.length > 1 ? `<span data-ec-cap="${cIdx}" class="absolute bottom-1.5 left-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-white text-[10px] font-medium truncate">${initImgs[0].label}</span>` : ""}</div>`
+              : `<div class="aspect-[4/3] grid ${initImgs.length === 2 ? "grid-cols-2" : "grid-cols-3"} gap-0.5 overflow-hidden bg-[#E6DEC8] relative">${initImgs.map((it, sIdx) => `<img data-ec-img="${cIdx}-${sIdx}" src="${it.src}" alt="${it.label || c.title || ""}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-500" />`).join("")}</div>`;
             return `
             <button type="button" data-cat-jump="${c.category || "All"}" class="group text-left rounded-2xl overflow-hidden bg-white border border-[#E6DEC8] hover:shadow-md transition-all">
               ${mediaHtml}
@@ -1961,6 +1986,28 @@
               </div>
             </button>`;
           }).join("");
+
+          if (autoRotate && catPools.some(cp => cp.pool.length > 1)) {
+            window.__exploreCatTimer = setInterval(() => {
+              catPools.forEach((cp, cIdx) => {
+                if (cp.pool.length <= 1) return;
+                cp.offset = (cp.offset + 1) % cp.pool.length;
+                for (let s = 0; s < cp.slots; s++) {
+                  const imgEl = grid.querySelector(`[data-ec-img="${cIdx}-${s}"]`);
+                  const item = cp.pool[(cp.offset + s) % cp.pool.length];
+                  if (imgEl && item) {
+                    imgEl.style.opacity = "0.55";
+                    setTimeout(() => {
+                      imgEl.src = item.src;
+                      imgEl.style.opacity = "1";
+                    }, 160);
+                  }
+                }
+                const capEl = grid.querySelector(`[data-ec-cap="${cIdx}"]`);
+                if (capEl) capEl.textContent = cp.pool[cp.offset].label || "";
+              });
+            }, rotateMs);
+          }
           grid.querySelectorAll("[data-cat-jump]").forEach(btn => {
             btn.addEventListener("click", () => {
               state.category = btn.dataset.catJump;
