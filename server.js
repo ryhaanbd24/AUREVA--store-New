@@ -488,27 +488,136 @@ Return ONLY valid JSON with these exact keys:
 });
 
 
-// Inventory Management System APIs
+// Inventory Management System APIs (Enterprise Level)
+const MASTER_SHEET_DEFAULTS = [
+  { sku: "AUR-COS-001", legacySku: "AUR-SK-001", match: "low ph good morning", costPrice: 780, lowStockThreshold: 1, expiryDate: "2028-06-30", storageLocation: "Shelf-A1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-COS-002", legacySku: "AUR-SK-002", match: "salicylic acid daily gentle", costPrice: 770, lowStockThreshold: 1, expiryDate: "2028-05-30", storageLocation: "Shelf-A1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-TFS-003", legacySku: "AUR-SK-003", match: "rice water bright cleansing", costPrice: 750, lowStockThreshold: 1, expiryDate: "2028-04-15", storageLocation: "Shelf-A2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-TFS-004", legacySku: "AUR-SK-004", match: "rice ceramide moisture cream", costPrice: 780, lowStockThreshold: 1, expiryDate: "2028-07-20", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-ANU-005", legacySku: "AUR-SK-005", match: "rice milky toner", costPrice: 580, lowStockThreshold: 1, expiryDate: "2028-08-10", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-IMF-006", legacySku: "AUR-SK-006", match: "im from rice toner", costPrice: 450, lowStockThreshold: 1, expiryDate: "2028-09-01", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-COS-007", legacySku: "AUR-SK-007", match: "snail 92 all in one cream 50", costPrice: 650, lowStockThreshold: 1, expiryDate: "2028-06-15", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-COS-008", legacySku: "AUR-SK-008", match: "snail 92 all in one cream 100", costPrice: 1200, lowStockThreshold: 1, expiryDate: "2028-06-15", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-BOJ-009", legacySku: "AUR-SK-009", match: "dynasty cream", costPrice: 1500, lowStockThreshold: 1, expiryDate: "2028-10-12", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-BOJ-010", legacySku: "AUR-SK-010", match: "relief sun aqua", costPrice: 1100, lowStockThreshold: 1, expiryDate: "2028-11-05", storageLocation: "Shelf-C1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-SKI-011", legacySku: "AUR-SK-011", match: "hyalu-cica", costPrice: 1030, lowStockThreshold: 1, expiryDate: "2028-12-01", storageLocation: "Shelf-C1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-APL-013", legacySku: "AUR-SK-013", match: "glutathione niacinamide body lotion", costPrice: 1030, lowStockThreshold: 1, expiryDate: "2028-07-01", storageLocation: "Shelf-D1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-APL-014", legacySku: "AUR-SK-014", match: "glutathione niacinamide facial cream", costPrice: 650, lowStockThreshold: 1, expiryDate: "2028-07-01", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-COS-015", legacySku: "AUR-SK-015", match: "acne pimple master patch", costPrice: 190, lowStockThreshold: 1, expiryDate: "2029-01-01", storageLocation: "Shelf-A1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-DRA-016", legacySku: "AUR-SK-016", match: "345 relief cream", costPrice: 650, lowStockThreshold: 1, expiryDate: "2028-09-15", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-SKI-017", legacySku: "AUR-SK-017", match: "light cleansing oil", costPrice: 450, lowStockThreshold: 1, expiryDate: "2028-10-10", storageLocation: "Shelf-A2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-SKI-019", legacySku: "AUR-SK-019", match: "tone brightening capsule ampoule", costPrice: 600, lowStockThreshold: 1, expiryDate: "2028-11-15", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-APL-020", legacySku: "AUR-SK-020", match: "glutathione niacinamide facial cleanser", costPrice: 600, lowStockThreshold: 1, expiryDate: "2028-07-01", storageLocation: "Shelf-A2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-APL-021", legacySku: "AUR-SK-021", match: "glutathione niacinamide body wash", costPrice: 1050, lowStockThreshold: 1, expiryDate: "2028-07-01", storageLocation: "Shelf-D1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-ANU-023", legacySku: "AUR-SK-023", match: "niacinamide 10% txa 4%", costPrice: 650, lowStockThreshold: 1, expiryDate: "2028-09-20", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-ANU-024", legacySku: "AUR-SK-024", match: "azelaic acid 10", costPrice: 650, lowStockThreshold: 1, expiryDate: "2028-09-20", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-KSE-025", legacySku: "AUR-SK-025", match: "seoul 1988 eye cream", costPrice: 1000, lowStockThreshold: 1, expiryDate: "2028-11-20", storageLocation: "Shelf-B1", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-ARE-026", legacySku: "AUR-SK-026", match: "vitamin c booster shot", costPrice: 480, lowStockThreshold: 1, expiryDate: "2028-10-15", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-COS-027", legacySku: "AUR-SK-027", match: "snail 96 mucin power essence", costPrice: 1130, lowStockThreshold: 1, expiryDate: "2028-12-15", storageLocation: "Shelf-B2", supplier: "Skin Care BD Wholesale" },
+  { sku: "AUR-NEL-031", legacySku: "AUR-SK-031", match: "underarm whitening cream", costPrice: 600, lowStockThreshold: 1, expiryDate: "2028-11-10", storageLocation: "Shelf-D1", supplier: "Skin Care BD Wholesale" }
+];
+
 app.get("/api/inventory", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const products = getProducts();
   const logs = readJson(INVENTORY_LOGS_FILE, []);
-  let totalUnits = 0, lowStockCount = 0, outOfStockCount = 0, totalCostValue = 0, totalRetailValue = 0;
-  products.forEach(p => {
+  const orders = readJson(ORDERS_FILE, []);
+
+  // Auto-calculate live sales per product & total sales from orders
+  const salesByProd = {};
+  let totalSoldUnits = 0, totalSoldRevenue = 0, totalSoldCost = 0, totalOrdersCount = 0;
+  orders.forEach(o => {
+    const ds = String(o.deliveryStatus || "").toUpperCase();
+    if (ds === "CANCELLED" || ds === "RETURNED") return;
+    totalOrdersCount += 1;
+    const items = Array.isArray(o.items) ? o.items : [];
+    items.forEach(it => {
+      const pid = it.id || it.productId;
+      const qty = Math.max(1, Number(it.qty) || 1);
+      const prod = products.find(p => p.id === pid);
+      const unitSell = Number(it.price) || (prod ? ((Number(prod.offerPrice) > 0 && Number(prod.offerPrice) < Number(prod.price)) ? Number(prod.offerPrice) : Number(prod.price) || 0) : 0);
+      const lineRev = Number(it.lineTotal) || (unitSell * qty);
+      const unitCost = Number(it.costPrice) || (prod ? Number(prod.costPrice) || 0 : 0);
+      const lineCost = Number(it.lineCost) || (unitCost * qty);
+      totalSoldUnits += qty;
+      totalSoldRevenue += lineRev;
+      totalSoldCost += lineCost;
+      if (pid) {
+        if (!salesByProd[pid]) salesByProd[pid] = { soldQty: 0, soldRevenue: 0, soldCost: 0 };
+        salesByProd[pid].soldQty += qty;
+        salesByProd[pid].soldRevenue += lineRev;
+        salesByProd[pid].soldCost += lineCost;
+      }
+    });
+  });
+
+  // Also include manual outward sales from inventory logs (channel sales like FB/IG/WA)
+  logs.forEach(l => {
+    if (l.type === "MANUAL_SALE" && l.productId) {
+      const qty = Math.abs(Number(l.delta) || 0);
+      const rev = Number(l.saleAmount) || 0;
+      const cost = Number(l.costAmount) || 0;
+      totalSoldUnits += qty;
+      totalSoldRevenue += rev;
+      totalSoldCost += cost;
+      if (!salesByProd[l.productId]) salesByProd[l.productId] = { soldQty: 0, soldRevenue: 0, soldCost: 0 };
+      salesByProd[l.productId].soldQty += qty;
+      salesByProd[l.productId].soldRevenue += rev;
+      salesByProd[l.productId].soldCost += cost;
+    }
+  });
+
+  let totalUnits = 0, lowStockCount = 0, outOfStockCount = 0, healthyCount = 0, healthyUnits = 0, lowUnits = 0;
+  let totalCostValue = 0, totalRetailValue = 0;
+  const catMap = {};
+  const brandMap = {};
+
+  const enrichedProducts = products.map(p => {
     const st = Math.max(0, Number(p.stock) || 0);
-    const thresh = Math.max(0, Number(p.lowStockThreshold ?? 5));
+    const thresh = Math.max(0, Number(p.lowStockThreshold ?? 2));
     const cost = Math.max(0, Number(p.costPrice) || 0);
     const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
+    const sInfo = salesByProd[p.id] || { soldQty: 0, soldRevenue: 0, soldCost: 0 };
     totalUnits += st;
-    if (st === 0) outOfStockCount += 1;
-    else if (st <= thresh) lowStockCount += 1;
     totalCostValue += st * cost;
     totalRetailValue += st * sell;
+    if (st === 0) outOfStockCount += 1;
+    else if (st <= thresh) { lowStockCount += 1; lowUnits += st; }
+    else { healthyCount += 1; healthyUnits += st; }
+
+    const cat = String(p.category || "Uncategorized").trim();
+    if (!catMap[cat]) catMap[cat] = { category: cat, skus: 0, units: 0, costValue: 0, retailValue: 0, soldQty: 0, soldRevenue: 0 };
+    catMap[cat].skus += 1;
+    catMap[cat].units += st;
+    catMap[cat].costValue += st * cost;
+    catMap[cat].retailValue += st * sell;
+    catMap[cat].soldQty += sInfo.soldQty;
+    catMap[cat].soldRevenue += sInfo.soldRevenue;
+
+    const br = String(p.brand || "Other").trim();
+    if (!brandMap[br]) brandMap[br] = { brand: br, skus: 0, units: 0, costValue: 0, lowAlerts: 0, soldQty: 0, soldRevenue: 0 };
+    brandMap[br].skus += 1;
+    brandMap[br].units += st;
+    brandMap[br].costValue += st * cost;
+    if (st <= thresh) brandMap[br].lowAlerts += 1;
+    brandMap[br].soldQty += sInfo.soldQty;
+    brandMap[br].soldRevenue += sInfo.soldRevenue;
+
+    return {
+      ...p,
+      soldQty: sInfo.soldQty,
+      soldRevenue: sInfo.soldRevenue,
+      soldProfit: Math.max(0, sInfo.soldRevenue - sInfo.soldCost)
+    };
   });
+
   res.json({
-    products,
+    products: enrichedProducts,
     logs,
+    categorySummary: Object.values(catMap).sort((a, b) => b.costValue - a.costValue),
+    brandSummary: Object.values(brandMap).sort((a, b) => b.costValue - a.costValue),
+    healthSummary: { healthyCount, healthyUnits, lowStockCount, lowUnits, outOfStockCount },
     summary: {
       totalSkus: products.length,
       totalUnits,
@@ -516,15 +625,41 @@ app.get("/api/inventory", (req, res) => {
       outOfStockCount,
       totalCostValue,
       totalRetailValue,
-      potentialProfit: Math.max(0, totalRetailValue - totalCostValue)
+      potentialProfit: Math.max(0, totalRetailValue - totalCostValue),
+      totalSoldUnits,
+      totalSoldRevenue,
+      totalSoldProfit: Math.max(0, totalSoldRevenue - totalSoldCost),
+      totalOrdersCount
     }
   });
+});
+
+app.post("/api/inventory/sync-sheet-defaults", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const products = getProducts();
+  let updated = 0;
+  products.forEach(p => {
+    const n = `${p.brand || ""} ${p.name || ""} ${p.size || ""}`.toLowerCase();
+    const def = MASTER_SHEET_DEFAULTS.find(d => d.sku === p.sku || d.legacySku === p.sku || n.includes(d.match));
+    if (def) {
+      let touched = false;
+      if (!Number(p.costPrice)) { p.costPrice = def.costPrice; touched = true; }
+      if (p.lowStockThreshold === undefined || p.lowStockThreshold === null) { p.lowStockThreshold = def.lowStockThreshold; touched = true; }
+      if (!p.expiryDate) { p.expiryDate = def.expiryDate; touched = true; }
+      if (!p.storageLocation) { p.storageLocation = def.storageLocation; touched = true; }
+      if (!p.supplier) { p.supplier = def.supplier; touched = true; }
+      if (touched) updated += 1;
+    }
+  });
+  writeJson(PRODUCTS_FILE, products);
+  res.json({ status: "success", updated });
 });
 
 app.post("/api/inventory/adjust", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const { productId, mode, qty, type, costPrice, lowStockThreshold, supplier, note } = req.body || {};
+  const { productId, mode, qty, type, costPrice, lowStockThreshold, supplier, expiryDate, storageLocation, batchNo, invoiceRef, qcStatus, channel, salePrice, note } = req.body || {};
   const products = getProducts();
   const idx = products.findIndex(p => p.id === productId);
   if (idx === -1) return res.status(404).json({ error: "Product not found" });
@@ -538,9 +673,14 @@ app.post("/api/inventory/adjust", (req, res) => {
   prod.stock = nextStock;
   if (costPrice !== undefined && costPrice !== "" && !Number.isNaN(Number(costPrice))) prod.costPrice = Math.max(0, Number(costPrice));
   if (lowStockThreshold !== undefined && lowStockThreshold !== "" && !Number.isNaN(Number(lowStockThreshold))) prod.lowStockThreshold = Math.max(0, Number(lowStockThreshold));
-  if (supplier !== undefined) prod.supplier = String(supplier).trim();
+  if (supplier !== undefined && supplier !== "") prod.supplier = String(supplier).trim();
+  if (expiryDate !== undefined && expiryDate !== "") prod.expiryDate = String(expiryDate).trim();
+  if (storageLocation !== undefined && storageLocation !== "") prod.storageLocation = String(storageLocation).trim();
+  if (batchNo !== undefined && batchNo !== "") prod.batchNo = String(batchNo).trim();
   writeJson(PRODUCTS_FILE, products);
   const delta = nextStock - prevStock;
+  const sellUnit = Number(salePrice) || ((Number(prod.offerPrice) > 0 && Number(prod.offerPrice) < Number(prod.price)) ? Number(prod.offerPrice) : (Number(prod.price) || 0));
+  const costUnit = Number(prod.costPrice) || 0;
   const logEntry = {
     productId: prod.id,
     sku: prod.sku || "",
@@ -549,7 +689,17 @@ app.post("/api/inventory/adjust", (req, res) => {
     delta,
     previousStock: prevStock,
     newStock: nextStock,
-    note: String(note || "").trim() || (mode === "add" ? "Manual Restock" : mode === "subtract" ? "Stock Deduction" : "Stock Count Audit")
+    unitCost: costUnit,
+    totalBill: (type === "RESTOCK" ? q * costUnit : 0),
+    saleAmount: (type === "MANUAL_SALE" ? q * sellUnit : 0),
+    costAmount: (type === "MANUAL_SALE" ? q * costUnit : 0),
+    supplier: String(supplier || prod.supplier || "").trim(),
+    invoiceRef: String(invoiceRef || "").trim(),
+    batchNo: String(batchNo || prod.batchNo || "").trim(),
+    expiryDate: String(expiryDate || prod.expiryDate || "").trim(),
+    qcStatus: String(qcStatus || "পাসড").trim(),
+    channel: String(channel || "").trim(),
+    note: String(note || "").trim() || (mode === "add" ? "Stock Inward / Restock" : mode === "subtract" ? "Stock Outward / Deduction" : "Stock Count Audit")
   };
   appendInventoryLog(logEntry);
   res.json({ status: "success", product: prod, log: logEntry });
@@ -585,6 +735,8 @@ app.post("/api/inventory/bulk-update", (req, res) => {
     if (u.costPrice !== undefined && u.costPrice !== "" && !Number.isNaN(Number(u.costPrice))) prod.costPrice = Math.max(0, Number(u.costPrice));
     if (u.lowStockThreshold !== undefined && u.lowStockThreshold !== "" && !Number.isNaN(Number(u.lowStockThreshold))) prod.lowStockThreshold = Math.max(0, Number(u.lowStockThreshold));
     if (u.supplier !== undefined) prod.supplier = String(u.supplier).trim();
+    if (u.expiryDate !== undefined) prod.expiryDate = String(u.expiryDate).trim();
+    if (u.storageLocation !== undefined) prod.storageLocation = String(u.storageLocation).trim();
     updatedCount += 1;
   });
   writeJson(PRODUCTS_FILE, products);
@@ -596,7 +748,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v89",
+    build: "v90",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
