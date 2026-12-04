@@ -34,6 +34,7 @@ const CUSTOMERS_FILE = path.join(DATA_DIR, "customers.json");
 const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
 const ABANDONED_FILE = path.join(DATA_DIR, "abandoned-carts.json");
 const INVENTORY_LOGS_FILE = path.join(DATA_DIR, "inventory-logs.json");
+const EXPENSES_FILE = path.join(DATA_DIR, "expenses.json");
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -61,7 +62,8 @@ const REDIS_MAP = {
   [CUSTOMERS_FILE]: "aureva:customers",
   [VISITORS_FILE]: "aureva:visitors",
   [ABANDONED_FILE]: "aureva:abandoned",
-  [INVENTORY_LOGS_FILE]: "aureva:inventory_logs"
+  [INVENTORY_LOGS_FILE]: "aureva:inventory_logs",
+  [EXPENSES_FILE]: "aureva:expenses"
 };
 
 function hasUpstash() {
@@ -612,9 +614,21 @@ app.get("/api/inventory", (req, res) => {
     };
   });
 
+  const expenses = readJson(EXPENSES_FILE, []);
+  const totalExpenses = expenses.reduce((s, e) => s + (Math.max(0, Number(e.amount) || 0)), 0);
+  const expByCat = {};
+  expenses.forEach(e => {
+    const c = String(e.category || "Other").trim();
+    expByCat[c] = (expByCat[c] || 0) + (Math.max(0, Number(e.amount) || 0));
+  });
+  const totalSoldProfit = Math.max(0, totalSoldRevenue - totalSoldCost);
+  const potentialProfit = Math.max(0, totalRetailValue - totalCostValue);
+
   res.json({
     products: enrichedProducts,
     logs,
+    expenses,
+    expenseByCategory: Object.entries(expByCat).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
     categorySummary: Object.values(catMap).sort((a, b) => b.costValue - a.costValue),
     brandSummary: Object.values(brandMap).sort((a, b) => b.costValue - a.costValue),
     healthSummary: { healthyCount, healthyUnits, lowStockCount, lowUnits, outOfStockCount },
@@ -625,13 +639,51 @@ app.get("/api/inventory", (req, res) => {
       outOfStockCount,
       totalCostValue,
       totalRetailValue,
-      potentialProfit: Math.max(0, totalRetailValue - totalCostValue),
+      potentialProfit,
       totalSoldUnits,
       totalSoldRevenue,
-      totalSoldProfit: Math.max(0, totalSoldRevenue - totalSoldCost),
+      totalSoldProfit,
+      totalExpenses,
+      netProfitAfterExpenses: totalSoldProfit - totalExpenses,
+      potentialNetAfterExpenses: potentialProfit - totalExpenses,
       totalOrdersCount
     }
   });
+});
+
+app.get("/api/expenses", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  res.json(readJson(EXPENSES_FILE, []));
+});
+
+app.post("/api/expenses", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { date, category, title, amount, note } = req.body || {};
+  const amt = Math.max(0, Number(amount) || 0);
+  if (!title || amt <= 0) return res.status(400).json({ error: "Title and positive amount are required." });
+  const list = readJson(EXPENSES_FILE, []);
+  const rec = {
+    id: "EXP-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+    date: String(date || getDhakaDateStr()).trim(),
+    category: String(category || "Other").trim(),
+    title: String(title).trim(),
+    amount: amt,
+    note: String(note || "").trim(),
+    createdAt: new Date().toISOString()
+  };
+  list.unshift(rec);
+  writeJson(EXPENSES_FILE, list);
+  res.json({ status: "success", expense: rec });
+});
+
+app.delete("/api/expenses/:id", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const list = readJson(EXPENSES_FILE, []).filter(e => e.id !== req.params.id);
+  writeJson(EXPENSES_FILE, list);
+  res.json({ status: "success" });
 });
 
 app.post("/api/inventory/sync-sheet-defaults", (req, res) => {
@@ -748,7 +800,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v90",
+    build: "v91",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
