@@ -270,6 +270,9 @@
       
       <!-- TAB: INVENTORY MANAGEMENT SYSTEM (ENTERPRISE) -->
       <section id="inventoryTab" class="tab-panel hidden space-y-5">
+        <!-- Live Duplicate, Mismatch & Sync Error Alert Banner -->
+        <div id="invAlertsBanner" class="hidden rounded-2xl border border-rose-300 bg-rose-50 p-4 space-y-1.5 text-xs"></div>
+
         <!-- Enterprise KPI Row -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
@@ -352,6 +355,7 @@
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
             <button type="button" data-inv-subtab="master" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold">মাস্টার ইনভেন্টরি</button>
             <button type="button" data-inv-subtab="expenses" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">খরচ ও নিট লাভ</button>
+            <button type="button" data-inv-subtab="sheetsum" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সারাংশ ও খরচ (Live Index)</button>
             <button type="button" data-inv-subtab="dashboard" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">ক্যাটাগরি ও ব্র্যান্ড</button>
             <button type="button" data-inv-subtab="inward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">স্টক ইনওয়ার্ড লগ</button>
             <button type="button" data-inv-subtab="outward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সেলস ও আউটওয়ার্ড লগ</button>
@@ -410,6 +414,47 @@
         </div>
 
         
+        
+        <!-- SUBTAB: LIVE SHEET SUMMARY (সারাংশ ও খরচ) -->
+        <div id="invSubSheetSum" class="inv-subpanel hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-base text-[#1F1D1A]">সারাংশ ও খরচ — Google Sheet Live Index</h3>
+                <p id="sheetSumLastSync" class="text-xs text-[#645E56]">সর্বশেষ সিঙ্ক: এখনো সিঙ্ক করা হয়নি ('Import Sheet → Website' চাপুন)</p>
+              </div>
+              <button id="sheetSumRefreshBtn" type="button" class="px-4 py-2 rounded-full bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#36322D]">Refresh Live Index</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-4 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3]">
+                <p class="text-[10px] font-semibold uppercase text-[#645E56]">প্যাকেজিং ও অন্যান্য খরচ (শিট থেকে)</p>
+                <p id="sheetSumPkg" class="text-xl font-bold text-[#1F1D1A] mt-1">৳0</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3]">
+                <p class="text-[10px] font-semibold uppercase text-[#645E56]">সোশ্যাল মিডিয়া মার্কেটিং খরচ (শিট থেকে)</p>
+                <p id="sheetSumMkt" class="text-xl font-bold text-rose-700 mt-1">৳0</p>
+              </div>
+              <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200">
+                <p class="text-[10px] font-semibold uppercase text-emerald-800">মোট অ্যাড রিচ (Total Reach)</p>
+                <p id="sheetSumReach" class="text-xl font-bold text-emerald-800 mt-1">0</p>
+              </div>
+            </div>
+            <div>
+              <h4 class="font-semibold text-sm text-[#1F1D1A] mb-2">লট অনুযায়ী হিসাব ও বিনিয়োগ (Lot-wise Live Index)</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase">
+                      <th class="py-2">লট নাম</th><th class="py-2">তারিখ / ইনভয়েস</th><th class="py-2">পরিবহন খরচ</th><th class="py-2">প্রোডাক্ট সংখ্যা</th><th class="py-2">মোট পিস</th><th class="py-2">লটের ক্রয়মূল্য</th><th class="py-2">মোট বিনিয়োগ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sheetSumLotsBody" class="divide-y divide-[#EFE8D8]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- SUBTAB: EXPENSES & NET PROFIT -->
         <div id="invSubExpenses" class="inv-subpanel hidden space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -4210,6 +4255,8 @@
         renderInventoryTable();
         renderInventorySummaries();
         renderInventoryLogs();
+        renderInventoryAlerts(data.alerts || [], data.lastSyncState);
+        renderSheetSummaryLive(data.sheetSummary);
       } catch (err) {
         console.error("Inventory load error:", err);
       }
@@ -4269,6 +4316,46 @@
           if (r.ok) { showToast("Expense deleted."); loadInventoryData(); }
         });
       });
+    }
+
+
+    function renderInventoryAlerts(alerts, syncState) {
+      const box = document.getElementById("invAlertsBanner");
+      if (!box) return;
+      if (!alerts || !alerts.length) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="font-bold text-rose-800 flex items-center justify-between"><span>⚠️ সিস্টেম অ্যালার্ট ও ডুপ্লিকেট/ভুল সিগন্যাল (${alerts.length})</span></div>` +
+        alerts.map(a => `<div class="flex items-center gap-2 ${a.level === "error" ? "text-rose-700 font-semibold" : "text-amber-800"}">• ${a.message}</div>`).join("");
+    }
+
+    function renderSheetSummaryLive(ss) {
+      const syncEl = document.getElementById("sheetSumLastSync");
+      const pkgEl = document.getElementById("sheetSumPkg");
+      const mktEl = document.getElementById("sheetSumMkt");
+      const reachEl = document.getElementById("sheetSumReach");
+      const lotsBody = document.getElementById("sheetSumLotsBody");
+      if (!ss) return;
+      if (syncEl && ss.syncedAt) syncEl.textContent = "সর্বশেষ লাইভ সিঙ্ক: " + new Date(ss.syncedAt).toLocaleString("en-GB");
+      if (pkgEl) pkgEl.textContent = `৳${Number(ss.packagingTotal || 0).toLocaleString()}`;
+      if (mktEl) mktEl.textContent = `৳${Number(ss.marketingTotal || 0).toLocaleString()}`;
+      if (reachEl) reachEl.textContent = Number(ss.totalReach || 0).toLocaleString();
+      if (lotsBody) {
+        const lots = Array.isArray(ss.lots) ? ss.lots : [];
+        lotsBody.innerHTML = lots.length ? lots.map(l => `
+          <tr>
+            <td class="py-2 font-semibold text-[#1F1D1A]">${l.lotName || ""}</td>
+            <td class="py-2 text-[#645E56]">${l.dateInvoice || ""}</td>
+            <td class="py-2">৳${Number(l.transportCost || 0).toLocaleString()}</td>
+            <td class="py-2">${l.productCount || 0}</td>
+            <td class="py-2 font-semibold">${l.totalPcs || 0}</td>
+            <td class="py-2">৳${Number(l.purchaseCost || 0).toLocaleString()}</td>
+            <td class="py-2 font-bold text-emerald-700">৳${Number(l.totalInvestment || 0).toLocaleString()}</td>
+          </tr>`).join("") : `<tr><td colspan="7" class="py-4 text-center text-[#645E56]">কোনো লট ডাটা পাওয়া যায়নি।</td></tr>`;
+      }
     }
 
     function renderInventorySummaries() {
@@ -4535,6 +4622,7 @@
         document.getElementById("invSubInward")?.classList.toggle("hidden", t !== "inward");
         document.getElementById("invSubOutward")?.classList.toggle("hidden", t !== "outward");
         document.getElementById("invSubExpenses")?.classList.toggle("hidden", t !== "expenses");
+        document.getElementById("invSubSheetSum")?.classList.toggle("hidden", t !== "sheetsum");
       });
     });
 
@@ -4627,6 +4715,7 @@
     });
 
     
+    document.getElementById("sheetSumRefreshBtn")?.addEventListener("click", () => document.getElementById("invPullFromSheetBtn")?.click());
     document.getElementById("invPullFromSheetBtn")?.addEventListener("click", async () => {
       showToast("Importing products, sales & expenses from Google Sheet...");
       const r = await fetch(`/api/inventory/pull-from-sheet?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
