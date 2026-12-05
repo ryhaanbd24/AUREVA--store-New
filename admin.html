@@ -270,19 +270,29 @@
       <!-- TAB: INVENTORY MANAGEMENT SYSTEM (ENTERPRISE) -->
       <section id="inventoryTab" class="tab-panel hidden space-y-5">
         <!-- Enterprise KPI Row -->
-        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">মোট বিক্রয় (Sold)</p>
             <p id="invKpiSoldRev" class="text-xl font-bold text-emerald-700 mt-1">৳0</p>
-            <p id="invKpiSoldUnits" class="text-[11px] text-[#645E56] mt-0.5">0 units • Profit ৳0</p>
+            <p id="invKpiSoldUnits" class="text-[11px] text-[#645E56] mt-0.5">0 units sold</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">মোট লাভ (Total Profit)</p>
+            <p id="invKpiSoldProfit" class="text-xl font-bold text-emerald-800 mt-1">৳0</p>
+            <p id="invKpiSoldProfitSub" class="text-[10px] text-emerald-700 mt-0.5">গ্রস লাভ: ৳0 • খরচ: ৳0</p>
           </div>
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">ইনভেন্টরি (ক্রয়মূল্যে)</p>
             <p id="invKpiCostVal" class="text-xl font-bold text-[#1F1D1A] mt-1">৳0</p>
-            <p id="invKpiValue" class="text-[10px] text-[#645E56] mt-0.5">Retail: ৳0</p>
+            <p class="text-[10px] text-[#645E56] mt-0.5">স্টকে থাকা পণ্যের ক্রয়মূল্য</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-[#E6DEC8] p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-[#645E56]">ইনভেন্টরি (বিক্রয়মূল্যে)</p>
+            <p id="invKpiValue" class="text-xl font-bold text-[#1F1D1A] mt-1">৳0</p>
+            <p class="text-[10px] text-[#645E56] mt-0.5">স্টক বিক্রি করলে মোট বিক্রয়</p>
           </div>
           <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">সম্ভাব্য গ্রস লাভ</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">স্টক থেকে সম্ভাব্য লাভ</p>
             <p id="invKpiProfit" class="text-xl font-bold text-emerald-800 mt-1">৳0</p>
             <p id="invKpiMargin" class="text-[10px] text-emerald-700 mt-0.5">Avg Margin: 0%</p>
           </div>
@@ -4126,9 +4136,11 @@
       const soldProfitShow = afterExp ? Number(s.netProfitAfterExpenses ?? 0) : Number(s.totalSoldProfit || 0);
       const stockProfitShow = afterExp ? Number(s.potentialNetAfterExpenses ?? 0) : Number(s.potentialProfit || 0);
       document.getElementById("invKpiSoldRev").textContent = `৳${Number(s.totalSoldRevenue || 0).toLocaleString()}`;
-      document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} sold • ${afterExp ? "নিট লাভ" : "গ্রস লাভ"} ৳${soldProfitShow.toLocaleString()}`;
+      document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} pcs sold (${s.totalOrdersCount || 0} orders)`;
+      document.getElementById("invKpiSoldProfit").textContent = `৳${soldProfitShow.toLocaleString()}`;
+      document.getElementById("invKpiSoldProfitSub").textContent = `${afterExp ? "খরচ বাদে নিট লাভ" : "খরচ ছাড়া গ্রস লাভ"} • গ্রস: ৳${Number(s.totalSoldProfit || 0).toLocaleString()} • খরচ: ৳${Number(s.totalExpenses || 0).toLocaleString()}`;
       document.getElementById("invKpiCostVal").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()}`;
-      document.getElementById("invKpiValue").textContent = `বিক্রয়মূল্যে: ৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
+      document.getElementById("invKpiValue").textContent = `৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
       document.getElementById("invKpiProfit").textContent = `৳${stockProfitShow.toLocaleString()}`;
       const marginPct = s.totalRetailValue > 0 ? ((Number(s.potentialProfit || 0) / s.totalRetailValue) * 100).toFixed(1) : "0.0";
       document.getElementById("invKpiMargin").textContent = `${afterExp ? "খরচ বাদে সম্ভাব্য লাভ" : "গ্রস মার্জিন"}: ${marginPct}% (খরচ ৳${Number(s.totalExpenses || 0).toLocaleString()})`;
