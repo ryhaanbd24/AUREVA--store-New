@@ -735,10 +735,16 @@ function applySheetImportData(payload) {
     const sku = String(item.sku || "").trim();
     const name = String(item.name || "").trim();
     if (!name && !sku) return;
-    const idx = products.findIndex(p =>
-      (sku && String(p.sku || "").toLowerCase() === sku.toLowerCase()) ||
-      (name && String(p.name || "").toLowerCase() === name.toLowerCase())
-    );
+    const normTxt = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const inNorm = normTxt(name);
+    const idx = products.findIndex(p => {
+      if (sku && (String(p.sku || "").toLowerCase() === sku.toLowerCase() || String(p.id || "").toLowerCase() === sku.toLowerCase())) return true;
+      if (name && String(p.name || "").toLowerCase() === name.toLowerCase()) return true;
+      const pBase = normTxt(p.name);
+      const pFull = normTxt(`${p.name || ""} ${p.size || ""}`);
+      if (inNorm && pBase && (inNorm === pFull || inNorm === pBase || (pBase.length >= 10 && inNorm.includes(pBase)) || (inNorm.length >= 10 && pBase.includes(inNorm)))) return true;
+      return false;
+    });
     if (idx !== -1) {
       const p = products[idx];
       if (item.stock !== undefined && !Number.isNaN(Number(item.stock))) p.stock = Math.max(0, Number(item.stock));
@@ -1076,7 +1082,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v96",
+    build: "v97",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
