@@ -89,9 +89,10 @@
       <section id="ordersTab" class="tab-panel bg-white rounded-2xl border border-[#E6DEC8] overflow-hidden">
         <div class="px-5 py-4 border-b border-[#E6DEC8] flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-semibold text-sm">Recent Orders &amp; Courier Dispatch</h2>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="gatewayStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-[#F2ECE1] text-[#645E56]">Loading...</span>
-            <button id="refreshBtn" class="text-xs px-3 py-1 rounded-full bg-[#1F1D1A] text-white">Refresh</button>
+            <button id="openManualOrderFromOrdersBtn" type="button" class="text-xs px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-semibold hover:bg-amber-700">+ Add Social / Manual Order</button>
+            <button id="refreshBtn" class="text-xs px-3 py-1.5 rounded-full bg-[#1F1D1A] text-white">Refresh</button>
           </div>
         </div>
         <div class="px-5 py-2.5 bg-white border-b border-[#E6DEC8] flex flex-wrap items-center gap-2 text-xs">
@@ -324,6 +325,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <button id="invTestSheetBtn" type="button" class="px-3 py-1.5 rounded-full border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-50">Test Connection</button>
               <button id="invPullFromSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Import Sheet → Website</button>
+              <button id="invCleanupDupesBtn" type="button" class="px-3 py-1.5 rounded-full bg-rose-100 text-rose-800 font-semibold hover:bg-rose-200">Fix Duplicate / Out-of-Stock</button>
               <button id="invPushAllSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Sync Website → Sheet</button>
               <button id="openManualOrderModalBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-semibold hover:bg-amber-700">+ Add Social / Manual Order</button>
             </div>
@@ -579,6 +581,10 @@
             </div>
             <div id="moLinesBox" class="space-y-2"></div>
           </div>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 cursor-pointer font-semibold">
+            <input id="moBookCourierChk" type="checkbox" class="accent-emerald-700" />
+            <span>1-Click Courier Upload (অর্ডার সেভের সাথেই অটো কুরিয়ার বুক করুন)</span>
+          </label>
           <div class="flex justify-end gap-2 pt-1">
             <button id="cancelManualOrderBtn" type="button" class="px-4 py-2 rounded-full border border-[#DFD5C3]">Cancel</button>
             <button id="saveManualOrderBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save Social Order</button>
@@ -4643,6 +4649,20 @@
       box.appendChild(row);
     }
 
+    document.getElementById("invCleanupDupesBtn")?.addEventListener("click", async () => {
+      const r = await fetch(`/api/inventory/cleanup-duplicates?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+      const d = await r.json();
+      showToast(r.ok ? `Cleaned ${d.removed || 0} duplicate products! Total: ${d.total}` : "Cleanup failed.");
+      await loadInventoryData();
+      if (typeof loadAll === "function") loadAll();
+    });
+
+    const openMoModal = () => {
+      document.getElementById("moLinesBox").innerHTML = "";
+      addMoLineRow();
+      document.getElementById("manualOrderModal").classList.remove("hidden");
+    };
+    document.getElementById("openManualOrderFromOrdersBtn")?.addEventListener("click", openMoModal);
     document.getElementById("openManualOrderModalBtn")?.addEventListener("click", () => {
       document.getElementById("moLinesBox").innerHTML = "";
       addMoLineRow();
@@ -4672,6 +4692,7 @@
         address: document.getElementById("moAddress").value.trim(),
         paymentMethod: document.getElementById("moPayMethod").value,
         deliveryCharge: Number(document.getElementById("moDelivery").value) || 0,
+        bookCourier: Boolean(document.getElementById("moBookCourierChk")?.checked),
         items
       };
       const r = await fetch(`/api/orders/manual?key=${encodeURIComponent(adminKey)}`, {
