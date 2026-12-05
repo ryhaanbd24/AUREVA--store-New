@@ -747,6 +747,9 @@ app.get("/api/inventory", (req, res) => {
       totalExpenses: Math.round(totalExpenses),
       netProfitAfterExpenses: Math.round(totalSoldProfit - totalExpenses),
       potentialNetAfterExpenses: Math.round(potentialProfit - totalExpenses),
+      startingCapital: Math.max(0, Number(getSettings().STARTING_CAPITAL ?? 50000) || 50000),
+      currentBusinessValue: Math.round((Number(getSettings().STARTING_CAPITAL ?? 50000) || 50000) + (totalSoldProfit - totalExpenses)),
+      businessGrowthAmount: Math.round(totalSoldProfit - totalExpenses),
       totalPropertyCost: Math.round(Math.max(0, totalCostValue + (totalSoldProfit - totalExpenses))),
       totalPropertyRetail: Math.round(Math.max(0, totalRetailValue + (totalSoldProfit - totalExpenses))),
       totalOrdersCount
@@ -1241,7 +1244,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v101",
+    build: "v102",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
