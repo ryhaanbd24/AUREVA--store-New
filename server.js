@@ -626,11 +626,14 @@ app.get("/api/inventory", (req, res) => {
 
   // Auto-calculate live sales per product & total sales from orders
   const salesByProd = {};
-  let totalSoldUnits = 0, totalSoldRevenue = 0, totalSoldCost = 0, totalOrdersCount = 0;
+  let totalSoldUnits = 0, totalSoldRevenue = 0, totalSoldCost = 0, totalOrdersCount = 0, totalCodCharges = 0;
   orders.forEach(o => {
     const ds = String(o.deliveryStatus || "").toUpperCase();
     if (ds === "CANCELLED" || ds === "RETURNED") return;
     totalOrdersCount += 1;
+    if (String(o.paymentMethod || "").toUpperCase().includes("COD")) {
+      totalCodCharges += Math.round((Number(o.total) || 0) * 0.01);
+    }
     const items = Array.isArray(o.items) ? o.items : [];
     items.forEach(it => {
       const pid = it.id || it.productId;
@@ -713,7 +716,8 @@ app.get("/api/inventory", (req, res) => {
   });
 
   const expenses = readJson(EXPENSES_FILE, []);
-  const totalExpenses = expenses.reduce((s, e) => s + (Math.max(0, Number(e.amount) || 0)), 0);
+  const manualExpenses = expenses.reduce((s, e) => s + (Math.max(0, Number(e.amount) || 0)), 0);
+  const totalExpenses = manualExpenses + totalCodCharges;
   const expByCat = {};
   expenses.forEach(e => {
     const c = String(e.category || "Other").trim();
@@ -745,6 +749,8 @@ app.get("/api/inventory", (req, res) => {
       totalSoldRevenue: Math.round(totalSoldRevenue),
       totalSoldProfit: Math.round(totalSoldProfit),
       totalExpenses: Math.round(totalExpenses),
+      manualExpenses: Math.round(manualExpenses),
+      totalCodCharges: Math.round(totalCodCharges),
       netProfitAfterExpenses: Math.round(totalSoldProfit - totalExpenses),
       potentialNetAfterExpenses: Math.round(potentialProfit - totalExpenses),
       startingCapital: Math.max(0, Number(getSettings().STARTING_CAPITAL ?? 50000) || 50000),
@@ -1244,7 +1250,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v102",
+    build: "v103",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
