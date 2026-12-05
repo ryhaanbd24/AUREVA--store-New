@@ -724,12 +724,53 @@ app.post("/api/inventory/push-to-sheet", async (req, res) => {
   res.json(result);
 });
 
+function deduplicateProductsList(products) {
+  const normTxt = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const kept = [];
+  let removed = 0;
+  products.forEach(p => {
+    const pSku = String(p.sku || "").trim().toLowerCase();
+    const pFull = normTxt(`${p.name || ""} ${p.size || ""}`);
+    const pBase = normTxt(p.name || "");
+    const dupIdx = kept.findIndex(k => {
+      const kSku = String(k.sku || "").trim().toLowerCase();
+      const kFull = normTxt(`${k.name || ""} ${k.size || ""}`);
+      const kBase = normTxt(k.name || "");
+      if (pSku && kSku && pSku === kSku) return true;
+      if (pFull && kFull && pFull === kFull) return true;
+      if (pBase && kBase && pBase === kBase && (!p.size || !k.size || normTxt(p.size) === normTxt(k.size))) return true;
+      return false;
+    });
+    if (dupIdx === -1) {
+      kept.push(p);
+    } else {
+      const k = kept[dupIdx];
+      // Merge richer fields & keep higher stock if one was zeroed out
+      if (!k.imageUrl && p.imageUrl) k.imageUrl = p.imageUrl;
+      if ((!k.images || !k.images.length) && Array.isArray(p.images) && p.images.length) k.images = p.images;
+      if (!k.desc && p.desc) k.desc = p.desc;
+      if (!k.ingredients && p.ingredients) k.ingredients = p.ingredients;
+      if (!k.howToUse && p.howToUse) k.howToUse = p.howToUse;
+      if (!k.skinType && p.skinType) k.skinType = p.skinType;
+      if (Number(p.stock) > Number(k.stock)) k.stock = Number(p.stock);
+      if (Number(p.costPrice) > 0 && !Number(k.costPrice)) k.costPrice = Number(p.costPrice);
+      if (Number(p.price) > 0 && !Number(k.price)) k.price = Number(p.price);
+      if (String(k.id || "").startsWith("AUR-GS-") && !String(p.id || "").startsWith("AUR-GS-")) {
+        k.id = p.id;
+      }
+      removed += 1;
+    }
+  });
+  return { products: kept, removed };
+}
+
 function applySheetImportData(payload) {
   const incomingProds = Array.isArray(payload?.products) ? payload.products : [];
   const incomingSales = Array.isArray(payload?.sales) ? payload.sales : [];
   const incomingExps = Array.isArray(payload?.expenses) ? payload.expenses : [];
 
-  const products = getProducts();
+  const deduped = deduplicateProductsList(getProducts());
+  const products = deduped.products;
   let updated = 0, created = 0;
   incomingProds.forEach(item => {
     const sku = String(item.sku || "").trim();
@@ -753,6 +794,7 @@ function applySheetImportData(payload) {
       if (item.lowStockThreshold !== undefined) p.lowStockThreshold = Math.max(0, Number(item.lowStockThreshold));
       if (item.expiryDate) p.expiryDate = String(item.expiryDate).trim();
       if (item.storageLocation) p.storageLocation = String(item.storageLocation).trim();
+      if (sku && (!p.sku || String(p.sku).startsWith("AUR-SK-"))) p.sku = sku;
       updated += 1;
     } else if (name) {
       const brand = String(item.brand || "").trim();
@@ -879,10 +921,18 @@ app.post("/api/inventory/pull-from-sheet", async (req, res) => {
   res.json({ ok: true, ...imported });
 });
 
-app.post("/api/orders/manual", (req, res) => {
+app.post("/api/inventory/cleanup-duplicates", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const { name, phone, address, channel, paymentMethod, deliveryStatus, deliveryCharge, items, note } = req.body || {};
+  const { products, removed } = deduplicateProductsList(getProducts());
+  writeJson(PRODUCTS_FILE, products);
+  res.json({ status: "success", removed, total: products.length });
+});
+
+app.post("/api/orders/manual", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { name, phone, address, channel, paymentMethod, deliveryStatus, deliveryCharge, items, note, bookCourier, courierProvider } = req.body || {};
   const rawItems = Array.isArray(items) ? items : [];
   if (!name || !rawItems.length) return res.status(400).json({ error: "Customer name and at least 1 product are required." });
 
@@ -914,6 +964,13 @@ app.post("/api/orders/manual", (req, res) => {
   };
   orders.unshift(rec);
   writeJson(ORDERS_FILE, orders);
+  let courierResult = null;
+  if (bookCourier) {
+    try {
+      courierResult = await bookOrderWithCourier(orderRef, courierProvider || undefined);
+      if (courierResult?.booked && courierResult?.courier) rec.courier = courierResult.courier;
+    } catch {}
+  }
   pushToGoogleSheet("ORDER_SALE", {
     orderRef,
     customerName: rec.name,
@@ -923,12 +980,12 @@ app.post("/api/orders/manual", (req, res) => {
     total,
     paymentMethod: rec.paymentMethod,
     deliveryStatus: ds === "DELIVERED" ? "ডেলিভার্ড & পেইড" : "পেন্ডিং",
-    tracking: rec.sourceLabel,
+    tracking: rec.courier?.trackingCode ? `${rec.courier.provider}: ${rec.courier.trackingCode}` : rec.sourceLabel,
     channel: rec.sourceLabel,
     items: rec.items,
     products: getProducts()
   });
-  res.json({ status: "success", order: rec });
+  res.json({ status: "success", order: rec, courierResult });
 });
 
 app.get("/api/expenses", (req, res) => {
@@ -1082,7 +1139,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v97",
+    build: "v98",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
