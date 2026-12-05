@@ -303,6 +303,25 @@
           </div>
         </div>
 
+        
+        <!-- Google Sheet Two-Way Sync Bar -->
+        <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-sm text-[#1F1D1A]">Google Sheet Two-Way Sync (রিয়েল-টাইম সিঙ্ক)</h3>
+              <p class="text-[11px] text-[#645E56]">আপনার ইনভেন্টরি Google Sheet-এ Apps Script Web App URL বসিয়ে এখানে সেভ করুন—সাইটে সেল/স্টক আপডেট হলে শীটে যাবে এবং শীটে এডিট বা নতুন প্রোডাক্ট দিলে সাইটে আসবে।</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="invTestSheetBtn" type="button" class="px-3 py-1.5 rounded-full border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-50">Test Connection</button>
+              <button id="invPushAllSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Sync All to Sheet Now</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="invGoogleSheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec (Apps Script Web App URL)" class="flex-1 min-w-[240px] px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            <button id="invSaveSheetUrlBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save URL</button>
+          </div>
+        </div>
+
         <!-- Enterprise Sub-Tabs + Actions -->
         <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-[#E6DEC8] p-3">
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1852,6 +1871,7 @@
         if (document.getElementById("ruleExtraDiscMin")) document.getElementById("ruleExtraDiscMin").value = settings?.EXTRA_DISCOUNT_MIN || "";
         if (document.getElementById("ruleExtraDiscPct")) document.getElementById("ruleExtraDiscPct").value = settings?.EXTRA_DISCOUNT_PCT || "";
         if (document.getElementById("ruleOfferOccasion")) document.getElementById("ruleOfferOccasion").value = settings?.OFFER_OCCASION || "";
+        if (document.getElementById("invGoogleSheetUrl")) document.getElementById("invGoogleSheetUrl").value = settings?.GOOGLE_SHEET_SYNC_URL || "";
         try {
           if (settings?.ROUTINE_COMBOS_JSON) {
             const parsedRc = typeof settings.ROUTINE_COMBOS_JSON === "string" ? JSON.parse(settings.ROUTINE_COMBOS_JSON) : settings.ROUTINE_COMBOS_JSON;
@@ -4471,6 +4491,38 @@
       } else {
         showToast("Failed to add expense.");
       }
+    });
+
+    
+    document.getElementById("invSaveSheetUrlBtn")?.addEventListener("click", async () => {
+      const url = (document.getElementById("invGoogleSheetUrl")?.value || "").trim();
+      const r = await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ GOOGLE_SHEET_SYNC_URL: url })
+      });
+      showToast(r.ok ? "Google Sheet Sync URL saved!" : "Failed to save URL.");
+    });
+
+    document.getElementById("invTestSheetBtn")?.addEventListener("click", async () => {
+      const r = await fetch(`/api/inventory/push-to-sheet?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "PING" })
+      });
+      const d = await r.json();
+      showToast(d.ok ? "Connected to Google Sheet!" : (d.skipped ? "Save your Apps Script Web App URL first." : "Connection failed."));
+    });
+
+    document.getElementById("invPushAllSheetBtn")?.addEventListener("click", async () => {
+      showToast("Syncing all products to Google Sheet...");
+      const r = await fetch(`/api/inventory/push-to-sheet?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "FULL_SYNC" })
+      });
+      const d = await r.json();
+      showToast(d.ok ? "All products synced to Google Sheet!" : "Sync failed. Check your Web App URL.");
     });
 
     document.querySelector('[data-tab="inventoryTab"]')?.addEventListener("click", loadInventoryData);
