@@ -682,7 +682,8 @@ app.get("/api/inventory", (req, res) => {
     const cost = Math.max(0, Number(p.costPrice) || 0);
     const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
     const sInfo = salesByProd[p.id] || { soldQty: 0, soldRevenue: 0, soldCost: 0 };
-    totalUnits += st;
+    if (!p.excludeFromInventory) {
+      totalUnits += st;
     totalCostValue += st * cost;
     totalRetailValue += st * sell;
     if (st === 0) outOfStockCount += 1;
@@ -706,6 +707,7 @@ app.get("/api/inventory", (req, res) => {
     if (st <= thresh) brandMap[br].lowAlerts += 1;
     brandMap[br].soldQty += sInfo.soldQty;
     brandMap[br].soldRevenue += sInfo.soldRevenue;
+    }
 
     return {
       ...p,
@@ -727,7 +729,8 @@ app.get("/api/inventory", (req, res) => {
   const potentialProfit = Math.max(0, totalRetailValue - totalCostValue);
 
   res.json({
-    products: enrichedProducts,
+    products: enrichedProducts.filter(p => !p.excludeFromInventory),
+    preOrderProducts: enrichedProducts.filter(p => p.excludeFromInventory),
     logs,
     expenses,
     expenseByCategory: Object.entries(expByCat).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
@@ -738,7 +741,7 @@ app.get("/api/inventory", (req, res) => {
     lastSyncState: lastSheetSyncState,
     healthSummary: { healthyCount, healthyUnits, lowStockCount, lowUnits, outOfStockCount },
     summary: {
-      totalSkus: products.length,
+      totalSkus: products.filter(p => !p.excludeFromInventory).length,
       totalUnits,
       lowStockCount,
       outOfStockCount,
@@ -778,7 +781,7 @@ app.post("/api/inventory/push-to-sheet", async (req, res) => {
       if (pid) salesMap[pid] = (salesMap[pid] || 0) + (Math.max(1, Number(it.qty) || 1));
     });
   });
-  const enriched = products.map(p => ({ ...p, soldQty: salesMap[p.id] || 0 }));
+  const enriched = products.filter(p => !p.excludeFromInventory).map(p => ({ ...p, soldQty: salesMap[p.id] || 0 }));
   const result = await pushToGoogleSheet(req.body?.action || "FULL_SYNC", { products: enriched });
   res.json(result);
 });
@@ -1032,6 +1035,52 @@ app.post("/api/inventory/pull-from-sheet", async (req, res) => {
   res.json({ ok: true, ...imported });
 });
 
+
+
+app.post("/api/inventory/move-to-inventory/:id", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const products = getProducts();
+  const prod = products.find(p => p.id === req.params.id);
+  if (!prod) return res.status(404).json({ error: "Product not found" });
+  const prevStock = Math.max(0, Number(prod.stock) || 0);
+  const addQty = Math.max(1, Number(req.body?.qty ?? req.body?.stock ?? 1));
+  prod.excludeFromInventory = false;
+  prod.stock = prevStock + addQty;
+  if (Number(req.body?.costPrice) > 0) prod.costPrice = Number(req.body.costPrice);
+  writeJson(PRODUCTS_FILE, products);
+  const logEntry = {
+    productId: prod.id,
+    sku: prod.sku || "",
+    productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}${prod.size ? " (" + prod.size + ")" : ""}`.trim(),
+    type: "RESTOCK",
+    delta: addQty,
+    previousStock: prevStock,
+    newStock: prod.stock,
+    unitCost: Number(prod.costPrice) || 0,
+    totalBill: addQty * (Number(prod.costPrice) || 0),
+    note: "Moved from Pre-Order to Live Inventory"
+  };
+  appendInventoryLog(logEntry);
+  await pushToGoogleSheet("INWARD_RESTOCK", { products: [prod], log: logEntry });
+  res.json({ status: "success", product: prod });
+});
+
+app.post("/api/inventory/regenerate-readable-skus", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const products = getProducts();
+  const updatedList = [];
+  products.forEach(p => {
+    const newSku = generateReadableSku({ brand: p.brand, name: p.name, size: p.size }, products, p.id);
+    p.sku = newSku;
+    updatedList.push({ id: p.id, name: p.name, size: p.size || "", sku: newSku });
+  });
+  writeJson(PRODUCTS_FILE, products);
+  await pushToGoogleSheet("UPDATE_SKUS", { products: updatedList });
+  res.json({ status: "success", count: updatedList.length, products: updatedList });
+});
+
 app.post("/api/inventory/cleanup-duplicates", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
@@ -1250,7 +1299,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v103",
+    build: "v106",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1314,6 +1363,51 @@ function generateStructuredSku({ brand }, products) {
     candidate = `AUR-${bCode}-${String(next).padStart(3, "0")}`;
   }
   return candidate;
+}
+
+function generateReadableSku({ brand, name, size }, products = [], excludeId = "") {
+  const brandAliases = {
+    "cosrx": "COSRX",
+    "skin1004": "SK1004",
+    "beauty of joseon": "BOJ",
+    "anua": "ANUA",
+    "aplb": "APLB",
+    "the face shop": "TFS",
+    "i'm from": "IMFROM",
+    "im from": "IMFROM",
+    "dr. althea": "ALTHEA",
+    "ksecret": "KSEC",
+    "arencia": "AREN",
+    "nella": "NELLA",
+    "dabo": "DABO"
+  };
+  const cb = String(brand || "").trim().toLowerCase();
+  const bCode = brandAliases[cb] || String(brand || "AUR").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5) || "AUR";
+
+  let cleanName = String(name || "").trim();
+  if (brand) {
+    cleanName = cleanName.replace(new RegExp(String(brand).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), " ");
+  }
+  let sz = String(size || "").trim();
+  if (!sz) {
+    const m = cleanName.match(/(\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab))/i);
+    if (m) sz = m[1];
+  }
+  cleanName = cleanName.replace(/(\d+\s*(?:ml|gm|g|pcs|pc|pack|tablets|tab|mg))/ig, " ");
+  const stopWords = new Set(["the", "and", "with", "for", "all", "in", "one", "pack", "with"]);
+  const words = cleanName.toUpperCase().replace(/[^A-Z0-9\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+  const keyWords = words.filter(w => !stopWords.has(w.toLowerCase()));
+  const chosen = (keyWords.length ? keyWords : words).slice(0, 6);
+  const pCode = chosen.map(w => /^\d+$/.test(w) ? w : w[0]).join("") || "ITEM";
+
+  const szCode = sz ? sz.toUpperCase().replace(/\s+/g, "").replace("TABLETS", "TAB").replace("PATCHES", "PCS") : "";
+  const baseSku = [bCode, pCode, szCode].filter(Boolean).join("-");
+
+  const used = new Set(products.filter(p => p.id !== excludeId).map(p => String(p.sku || "").toUpperCase()));
+  if (!used.has(baseSku)) return baseSku;
+  let n = 2;
+  while (used.has(`${baseSku}-${n}`)) n++;
+  return `${baseSku}-${n}`;
 }
 
 app.post("/api/products/bulk", (req, res) => {
@@ -1401,7 +1495,7 @@ app.post("/api/products", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
 
-  const { id: customSku, name, brand, category, size, price, offerPrice, costPrice, isCombo, comboTag, stock, displayOrder, routineSkin, routineConcern, routineStep, desc, imageUrl, images, ingredients, howToUse, skinType } = req.body || {};
+  const { id: customSku, name, brand, category, size, price, offerPrice, costPrice, isCombo, comboTag, stock, excludeFromInventory, displayOrder, routineSkin, routineConcern, routineStep, desc, imageUrl, images, ingredients, howToUse, skinType } = req.body || {};
   if (!name || !brand || !category || !price) {
     return res.status(400).json({ error: "Name, brand, category, and price are required." });
   }
@@ -1446,7 +1540,8 @@ app.post("/api/products", (req, res) => {
     costPrice: Number(costPrice) > 0 ? Number(costPrice) : 0,
     isCombo: Boolean(isCombo === true || isCombo === "true" || isCombo === "on"),
     comboTag: String(comboTag || "").trim(),
-    stock: Number(stock ?? 5),
+    stock: (excludeFromInventory === true || excludeFromInventory === "true" || excludeFromInventory === "on") ? Math.max(0, Number(stock || 0)) : Number(stock ?? 5),
+    excludeFromInventory: Boolean(excludeFromInventory === true || excludeFromInventory === "true" || excludeFromInventory === "on"),
     displayOrder: Number(displayOrder) > 0 ? Math.floor(Number(displayOrder)) : null,
     routineSkin: String(routineSkin || "").trim().toLowerCase(),
     routineConcern: String(routineConcern || "").trim().toLowerCase(),
@@ -1489,6 +1584,7 @@ app.put("/api/products/:id", (req, res) => {
     isCombo: b.isCombo !== undefined ? Boolean(b.isCombo === true || b.isCombo === "true" || b.isCombo === "on") : cur.isCombo,
     comboTag: b.comboTag !== undefined ? String(b.comboTag).trim() : cur.comboTag,
     stock: b.stock !== undefined ? Number(b.stock) : cur.stock,
+    excludeFromInventory: b.excludeFromInventory !== undefined ? Boolean(b.excludeFromInventory === true || b.excludeFromInventory === "true" || b.excludeFromInventory === "on") : Boolean(cur.excludeFromInventory),
     desc: b.desc !== undefined ? String(b.desc).trim() : cur.desc,
     ingredients: b.ingredients !== undefined ? String(b.ingredients).trim() : cur.ingredients,
     howToUse: b.howToUse !== undefined ? String(b.howToUse).trim() : cur.howToUse,
