@@ -35,6 +35,7 @@ const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
 const ABANDONED_FILE = path.join(DATA_DIR, "abandoned-carts.json");
 const INVENTORY_LOGS_FILE = path.join(DATA_DIR, "inventory-logs.json");
 const EXPENSES_FILE = path.join(DATA_DIR, "expenses.json");
+const SHEET_SUMMARY_FILE = path.join(DATA_DIR, "sheet-summary.json");
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -63,7 +64,8 @@ const REDIS_MAP = {
   [VISITORS_FILE]: "aureva:visitors",
   [ABANDONED_FILE]: "aureva:abandoned",
   [INVENTORY_LOGS_FILE]: "aureva:inventory_logs",
-  [EXPENSES_FILE]: "aureva:expenses"
+  [EXPENSES_FILE]: "aureva:expenses",
+  [SHEET_SUMMARY_FILE]: "aureva:sheet_summary"
 };
 
 function hasUpstash() {
@@ -519,6 +521,47 @@ Return ONLY valid JSON with these exact keys:
 
 
 // Two-Way Google Sheet Sync Helpers
+let lastSheetSyncState = { ok: true, action: "", at: "", error: "" };
+
+function buildInventoryAlerts(products, orders, expenses) {
+  const alerts = [];
+  const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const skuCounts = {}, nameCounts = {}, expCounts = {};
+  products.forEach(p => {
+    const sku = String(p.sku || "").trim().toUpperCase();
+    if (sku) skuCounts[sku] = (skuCounts[sku] || 0) + 1;
+    const nm = norm(`${p.name || ""} ${p.size || ""}`);
+    if (nm) nameCounts[nm] = (nameCounts[nm] || 0) + 1;
+    if (Number(p.stock) > 0 && !(Number(p.costPrice) > 0)) {
+      alerts.push({ level: "warn", code: "MISSING_COST", message: `ক্রয়মূল্য (Cost) দেওয়া নেই: ${p.name} (${p.sku || "No SKU"})` });
+    }
+    const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : Number(p.price || 0);
+    if (Number(p.costPrice) > 0 && sell > 0 && sell <= Number(p.costPrice)) {
+      alerts.push({ level: "error", code: "LOSS_PRICE", message: `লস প্রাইস সতর্কতা: ${p.name} — বিক্রয়মূল্য (৳${sell}) ক্রয়মূল্য (৳${p.costPrice}) এর সমান বা কম!` });
+    }
+  });
+  Object.entries(skuCounts).forEach(([sku, c]) => {
+    if (c > 1) alerts.push({ level: "error", code: "DUP_SKU", message: `ডুপ্লিকেট SKU পাওয়া গেছে: ${sku} (${c} বার আছে!)` });
+  });
+  Object.entries(nameCounts).forEach(([nm, c]) => {
+    if (c > 1) alerts.push({ level: "error", code: "DUP_PRODUCT", message: `একই প্রোডাক্ট ডাবল আছে (${c} বার) — 'Fix Duplicate / Out-of-Stock' চাপুন।` });
+  });
+  expenses.forEach(ex => {
+    const k = `${ex.date || ""}|${String(ex.title || "").trim().toLowerCase()}|${Number(ex.amount) || 0}`;
+    expCounts[k] = (expCounts[k] || 0) + 1;
+  });
+  Object.entries(expCounts).forEach(([k, c]) => {
+    if (c > 1) {
+      const parts = k.split("|");
+      alerts.push({ level: "warn", code: "DUP_EXPENSE", message: `ডুপ্লিকেট খরচ (${c} বার): ${parts[1]} (৳${parts[2]})` });
+    }
+  });
+  if (lastSheetSyncState.at && !lastSheetSyncState.ok) {
+    alerts.push({ level: "error", code: "SYNC_FAIL", message: `Google Sheet সিঙ্ক এরর (${lastSheetSyncState.action}): ${lastSheetSyncState.error}` });
+  }
+  return alerts;
+}
+
 async function pushToGoogleSheet(action, payload = {}) {
   const s = getSettings();
   const url = String(s.GOOGLE_SHEET_SYNC_URL || "").trim();
@@ -536,9 +579,11 @@ async function pushToGoogleSheet(action, payload = {}) {
     const txt = await res.text();
     let json = {};
     try { json = JSON.parse(txt); } catch {}
+    lastSheetSyncState = { ok: res.ok && json?.ok !== false, action, at: new Date().toISOString(), error: json?.error || (res.ok ? "" : `HTTP ${res.status}`) };
     return { ok: res.ok, response: json, raw: txt };
   } catch (err) {
     console.error("Google Sheet sync error:", err?.message || err);
+    lastSheetSyncState = { ok: false, action, at: new Date().toISOString(), error: err?.message || "Sync failed" };
     return { ok: false, error: err?.message || "Sync failed" };
   }
 }
@@ -684,6 +729,9 @@ app.get("/api/inventory", (req, res) => {
     expenseByCategory: Object.entries(expByCat).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
     categorySummary: Object.values(catMap).sort((a, b) => b.costValue - a.costValue),
     brandSummary: Object.values(brandMap).sort((a, b) => b.costValue - a.costValue),
+    sheetSummary: readJson(SHEET_SUMMARY_FILE, null),
+    alerts: buildInventoryAlerts(enrichedProducts, orders, expenses),
+    lastSyncState: lastSheetSyncState,
     healthSummary: { healthyCount, healthyUnits, lowStockCount, lowUnits, outOfStockCount },
     summary: {
       totalSkus: products.length,
@@ -953,6 +1001,9 @@ function applySheetImportData(payload, opts = {}) {
     if (importedExpenses > 0) writeJson(EXPENSES_FILE, exps);
   }
 
+  if (payload?.sheetSummary && typeof payload.sheetSummary === "object") {
+    writeJson(SHEET_SUMMARY_FILE, payload.sheetSummary);
+  }
   return { status: "success", updated, created, pruned, importedOrders, importedExpenses };
 }
 
@@ -1190,7 +1241,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v100",
+    build: "v101",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1435,6 +1486,7 @@ app.put("/api/products/:id", (req, res) => {
     skinType: b.skinType !== undefined ? String(b.skinType).trim() : cur.skinType
   };
   writeJson(PRODUCTS_FILE, products);
+  pushToGoogleSheet("PRODUCT_PRICE_UPDATE", { products: [products[idx]] });
   res.json({ status: "success", product: products[idx] });
 });
 
@@ -1471,6 +1523,7 @@ app.delete("/api/orders/:orderRef", (req, res) => {
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const orders = readJson(ORDERS_FILE, []).filter(o => o.orderRef !== req.params.orderRef);
   writeJson(ORDERS_FILE, orders);
+  pushToGoogleSheet("ORDER_DELETE", { orderRef: req.params.orderRef });
   res.json({ status: "success" });
 });
 
