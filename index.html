@@ -1225,7 +1225,7 @@
         const imgs = getProductImages(p);
         const img = imgs[0];
         const hoverImg = imgs.length > 1 ? imgs[1] : "";
-        const inStock = Number(p.stock) > 0;
+        const inStock = Number(p.stock) > 0 || Boolean(p.excludeFromInventory);
         const sizePillsHtml = variants.length > 1
           ? `<div class="flex flex-wrap gap-1 mt-1.5" data-variant-group>
               ${variants.map((v, vi) => `<button type="button" data-card-var-id="${v.id}" class="card-var-btn px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${vi === 0 ? "bg-[#171311] text-white border-[#171311]" : "bg-[#FAF7F2] text-[#463E38] border-[#DFD5C3] hover:border-[#171311]"}">${v.size || ("Opt " + (vi + 1))}</button>`).join("")}
@@ -1241,7 +1241,7 @@
                 ${imgs.length > 1 ? `<span class="absolute top-10 left-3 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/90 text-[#171311] shadow-sm">${imgs.length} photos</span>` : ""}
                 <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 text-[#171311] shadow-sm">${p.brand}</span>
                 <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold shadow-sm ${inStock ? "bg-[#E6F4EA] text-[#1E5631]" : "bg-rose-100 text-rose-800"}">
-                  ${inStock ? "In Stock" : "Out of Stock"}
+                  ${Number(p.stock) > 0 ? "In Stock" : (p.excludeFromInventory ? "Pre-Order" : "Out of Stock")}
                 </span>
                 <span class="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1 rounded-full text-[11px] font-semibold bg-[#171311]/85 text-white backdrop-blur-sm">View Details →</span>
               </div>
@@ -1459,7 +1459,8 @@
       const prod = PRODUCTS.find(p => p.id === id);
       if (!prod) return;
       const current = state.cart[id] || 0;
-      if (current >= prod.stock) {
+      const maxAllowed = prod.excludeFromInventory ? 99 : Number(prod.stock);
+      if (current >= maxAllowed) {
         showToast(Number(prod.stock) <= 0 ? `Sorry, ${prod.name} is currently out of stock.` : `Maximum available quantity reached for ${prod.name}.`);
         return;
       }
@@ -1475,7 +1476,7 @@
       const next = (state.cart[id] || 0) + delta;
       if (next <= 0) {
         delete state.cart[id];
-      } else if (next > prod.stock) {
+      } else if (next > (prod.excludeFromInventory ? 99 : Number(prod.stock))) {
         showToast(`Maximum available quantity reached.`);
         return;
       } else {
@@ -1669,7 +1670,7 @@
 
       const pdImgs = getProductImages(p);
       let pdImgIdx = 0;
-      const inStock = Number(p.stock) > 0;
+      const inStock = Number(p.stock) > 0 || Boolean(p.excludeFromInventory);
       const effPrice = getEffectivePrice(p);
       const hasDiscount = effPrice < Number(p.price);
 
@@ -1770,7 +1771,7 @@
       }
 
       const stockEl = document.getElementById("pdStockBadge");
-      stockEl.textContent = inStock ? "In Stock" : "Out of Stock";
+      stockEl.textContent = Number(p.stock) > 0 ? "In Stock" : (p.excludeFromInventory ? "Pre-Order" : "Out of Stock");
       stockEl.className = `absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold ${inStock ? "bg-[#E8EFE4] text-[#45543A]" : "bg-rose-100 text-rose-700"}`;
 
       const addBtn = document.getElementById("pdAddBtn");
@@ -2425,7 +2426,7 @@
             const addBtn = card.querySelector(".add-cart-btn");
             if (addBtn) {
               addBtn.setAttribute("data-add", vp.id);
-              addBtn.disabled = Number(vp.stock) <= 0;
+              addBtn.disabled = Number(vp.stock) <= 0 && !vp.excludeFromInventory;
             }
             const eff = getEffectivePrice(vp);
             const hasDisc = eff < Number(vp.price);
@@ -2526,7 +2527,7 @@
       document.getElementById("pdQtyPlus").addEventListener("click", () => {
         const p = PRODUCTS.find(item => item.id === state.quickViewId);
         if (!p) return;
-        if (pdSelectedQty < Number(p.stock)) {
+        if (pdSelectedQty < (p.excludeFromInventory ? 99 : Number(p.stock))) {
           pdSelectedQty += 1;
           document.getElementById("pdQtyVal").textContent = String(pdSelectedQty);
         } else {

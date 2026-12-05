@@ -47,7 +47,7 @@
         <p class="text-xs text-[#C7BFAF]">Orders, Products, Courier Dispatch &amp; API Settings</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button data-tab="ordersTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#FAF7F2] text-[#1F1D1A] font-semibold">Orders &amp; Couriers</button>
+        <button data-tab="ordersTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#FAF7F2] text-[#1F1D1A] font-semibold">Orders &amp; Couriers <span id="navNewOrderBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">0</span></button>
         <button data-tab="productsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Products</button>
         <button data-tab="inventoryTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Inventory</button>
         <button data-tab="consultsTab" class="nav-tab px-3.5 py-1.5 rounded-full bg-[#2E2A25] text-[#FAF7F2] hover:bg-[#3D3730]">Consultations</button>
@@ -66,7 +66,20 @@
 
     <main class="max-w-7xl w-full mx-auto p-6 space-y-6 flex-1">
       <!-- KPIs -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        <div id="newOrderKpiCard" class="bg-white p-4 rounded-2xl border border-[#E6DEC8] transition-all">
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-xs font-semibold text-[#645E56]">New Orders</p>
+            <button id="orderAlarmToggleBtn" type="button" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">🔔 Alarm ON</button>
+          </div>
+          <div class="flex items-baseline justify-between gap-2 mt-1">
+            <p id="statNewOrders" class="text-2xl font-bold text-[#1F1D1A]">0</p>
+            <div class="flex items-center gap-1">
+              <button id="testOrderAlarmBtn" type="button" class="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#DFD5C3] text-[10px] font-medium hover:bg-[#EFE8D8]">Test</button>
+              <button id="cardStopAlarmBtn" type="button" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">Stop</button>
+            </div>
+          </div>
+        </div>
         <div class="bg-white p-4 rounded-2xl border border-[#E6DEC8]">
           <p class="text-xs text-[#645E56]">Total Orders</p>
           <p id="statOrders" class="text-2xl font-bold mt-1">0</p>
@@ -82,6 +95,19 @@
         <div class="bg-white p-4 rounded-2xl border border-[#E6DEC8]">
           <p class="text-xs text-[#645E56]">Consultations</p>
           <p id="statConsults" class="text-2xl font-bold mt-1">0</p>
+        </div>
+      </div>
+
+
+      <!-- Real-Time New Order Alert Banner -->
+      <div id="newOrderAlertBanner" class="hidden rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+        <div class="flex items-center gap-2 font-semibold text-emerald-950">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping"></span>
+          <span id="newOrderAlertText">নতুন অর্ডার এসেছে!</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="newOrderViewBtn" type="button" class="px-3 py-1 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">View Orders</button>
+          <button id="newOrderMarkSeenBtn" type="button" class="px-3 py-1 rounded-full border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-100">Mark All Seen</button>
         </div>
       </div>
 
@@ -182,6 +208,10 @@
             <input id="addDiscountPct" type="number" min="0" max="99" placeholder="Discount % (e.g. 20)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-rose-50/40" />
             <input name="costPrice" type="number" min="0" placeholder="Buying / Cost Price (BDT, for Profit)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <input name="stock" type="number" min="0" value="5" placeholder="Stock Qty" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
+            <label class="col-span-full flex items-center gap-2 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/50 text-xs text-indigo-950 font-medium cursor-pointer">
+              <input name="excludeFromInventory" type="checkbox" class="accent-indigo-700" />
+              <span>Pre-Order / স্টক ছাড়া প্রোডাক্ট (বাস্তবে স্টকে নেই, ওয়েবসাইটে দেখাবে ও অর্ডার নেবে — Inventory হিসাবে যোগ হবে না)</span>
+            </label>
             <input name="displayOrder" type="number" min="1" placeholder="Position # (e.g. 1, 10)" title="Website display position (1 = first)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-amber-50/40" />
             <select name="routineSkin" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" title="Auto-tag Skin Type for 3-Step Routine">
               <option value="">Routine Skin (Auto/Optional)</option>
@@ -352,6 +382,7 @@
               <button id="invTestSheetBtn" type="button" class="px-3 py-1.5 rounded-full border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-50">Test Connection</button>
               <button id="invPullFromSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Import Sheet → Website</button>
               <button id="invCleanupDupesBtn" type="button" class="px-3 py-1.5 rounded-full bg-rose-100 text-rose-800 font-semibold hover:bg-rose-200">Fix Duplicate / Out-of-Stock</button>
+              <button id="invReadableSkusBtn" type="button" class="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-900 font-semibold hover:bg-indigo-200">Readable SKUs (নাম দেখে চেনা)</button>
               <button id="invPushAllSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Sync Website → Sheet</button>
               <button id="openManualOrderModalBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-semibold hover:bg-amber-700">+ Add Social / Manual Order</button>
             </div>
@@ -368,6 +399,7 @@
             <button type="button" data-inv-subtab="master" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold">মাস্টার ইনভেন্টরি</button>
             <button type="button" data-inv-subtab="expenses" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">খরচ ও নিট লাভ</button>
             <button type="button" data-inv-subtab="sheetsum" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সারাংশ ও খরচ (Live Index)</button>
+            <button type="button" data-inv-subtab="preorder" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-900 font-semibold">Pre-Order (<span id="invPreorderCount">0</span>)</button>
             <button type="button" data-inv-subtab="dashboard" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">ক্যাটাগরি ও ব্র্যান্ড</button>
             <button type="button" data-inv-subtab="inward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">স্টক ইনওয়ার্ড লগ</button>
             <button type="button" data-inv-subtab="outward" class="inv-subtab-btn px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#DFD5C3] text-[#1F1D1A]">সেলস ও আউটওয়ার্ড লগ</button>
@@ -427,6 +459,25 @@
 
         
         
+        
+        <!-- SUBTAB: PRE-ORDER / NON-INVENTORY PRODUCTS -->
+        <div id="invSubPreorder" class="inv-subpanel hidden bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-3">
+          <div>
+            <h3 class="font-semibold text-base text-[#1F1D1A]">Pre-Order / স্টক ছাড়া প্রোডাক্ট</h3>
+            <p class="text-xs text-[#645E56]">এই প্রোডাক্টগুলো ওয়েবসাইটে লাইভ আছে ও কাস্টমার অর্ডার করতে পারবে, তবে আপনার আসল ইনভেন্টরি হিসাবে নেই। হাতে স্টক এলে ১ ক্লিকেই ইনভেন্টরিতে যোগ করুন।</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[#E6DEC8] text-[#645E56] text-[10px] uppercase">
+                  <th class="py-2">Product</th><th class="py-2">SKU</th><th class="py-2">Sell Price</th><th class="py-2">Initial Qty</th><th class="py-2">Cost Price (৳)</th><th class="py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="invPreorderBody" class="divide-y divide-[#EFE8D8]"></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- SUBTAB: LIVE SHEET SUMMARY (সারাংশ ও খরচ) -->
         <div id="invSubSheetSum" class="inv-subpanel hidden space-y-4">
           <div class="bg-white rounded-2xl border border-[#E6DEC8] p-5 space-y-4">
@@ -1830,6 +1881,10 @@
           <label class="block text-[#645E56] mb-1">Stock</label>
           <input name="stock" type="number" min="0" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3]" />
         </div>
+        <label class="sm:col-span-2 flex items-center gap-2 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/50 text-xs text-indigo-950 font-medium cursor-pointer">
+          <input id="epExcludeInvChk" name="excludeFromInventory" type="checkbox" class="accent-indigo-700" />
+          <span>Pre-Order / স্টক ছাড়া প্রোডাক্ট (Inventory হিসাবে যোগ হবে না, তবে সাইটে অর্ডার নেবে)</span>
+        </label>
         <div>
           <label class="block text-[#645E56] mb-1">Display Position # (1 = First)</label>
           <input name="displayOrder" type="number" min="1" placeholder="e.g. 1 or 10 (blank = default)" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-amber-50/40" />
@@ -1995,6 +2050,7 @@
         const health = await healthRes.json();
         const orders = await ordersRes.json();
         window.__adminAllOrders = Array.isArray(orders) ? orders : [];
+        checkUnseenOrders(window.__adminAllOrders, false);
         const consults = await consultsRes.json();
         const settings = await settingsRes.json();
         const products = await productsRes.json();
@@ -4247,7 +4303,7 @@
     // ============================================================
     // INVENTORY MANAGEMENT SYSTEM JS (ENTERPRISE)
     // ============================================================
-    let invState = { products: [], logs: [], expenses: [], summary: {}, categorySummary: [], brandSummary: [], filter: "ALL", showAfterExpenses: true };
+    let invState = { products: [], preOrderProducts: [], logs: [], expenses: [], summary: {}, categorySummary: [], brandSummary: [], filter: "ALL", showAfterExpenses: true };
 
     async function loadInventoryData() {
       try {
@@ -4255,6 +4311,9 @@
         if (!res.ok) return;
         const data = await res.json();
         invState.products = Array.isArray(data.products) ? data.products : [];
+        invState.preOrderProducts = Array.isArray(data.preOrderProducts) ? data.preOrderProducts : [];
+        const pcEl = document.getElementById("invPreorderCount"); if (pcEl) pcEl.textContent = invState.preOrderProducts.length;
+        renderPreorderTable();
         invState.logs = Array.isArray(data.logs) ? data.logs : [];
         invState.categorySummary = Array.isArray(data.categorySummary) ? data.categorySummary : [];
         invState.brandSummary = Array.isArray(data.brandSummary) ? data.brandSummary : [];
@@ -4346,6 +4405,43 @@
       });
     }
 
+
+
+    function renderPreorderTable() {
+      const tb = document.getElementById("invPreorderBody");
+      if (!tb) return;
+      if (!invState.preOrderProducts.length) {
+        tb.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-[#645E56]">কোনো Pre-Order / স্টক ছাড়া প্রোডাক্ট নেই।</td></tr>`;
+        return;
+      }
+      tb.innerHTML = invState.preOrderProducts.map(p => `
+        <tr data-po-row="${p.id}">
+          <td class="py-2 font-semibold text-[#1F1D1A]">${p.brand ? p.brand + " " : ""}${p.name || ""} ${p.size ? "(" + p.size + ")" : ""}</td>
+          <td class="py-2 font-mono text-[11px] text-[#645E56]">${p.sku || "-"}</td>
+          <td class="py-2 font-semibold">৳${Number(p.price || 0).toLocaleString()}</td>
+          <td class="py-2"><input type="number" min="1" value="2" class="po-qty w-16 px-2 py-1 rounded border border-[#DFD5C3]" /></td>
+          <td class="py-2"><input type="number" min="0" value="${Number(p.costPrice) || ""}" placeholder="Cost ৳" class="po-cost w-20 px-2 py-1 rounded border border-[#DFD5C3]" /></td>
+          <td class="py-2 text-right"><button type="button" data-po-move="${p.id}" class="px-3 py-1 rounded-full bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800">+ Add to Inventory</button></td>
+        </tr>`).join("");
+      tb.querySelectorAll("[data-po-move]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.poMove;
+          const tr = tb.querySelector(`tr[data-po-row="${id}"]`);
+          const qty = Math.max(1, Number(tr?.querySelector(".po-qty")?.value) || 1);
+          const costPrice = Number(tr?.querySelector(".po-cost")?.value) || 0;
+          const r = await fetch(`/api/inventory/move-to-inventory/${encodeURIComponent(id)}?key=${encodeURIComponent(adminKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qty, costPrice })
+          });
+          if (r.ok) {
+            showToast("Moved to Live Inventory & Google Sheet!");
+            await loadInventoryData();
+            if (typeof loadAll === "function") loadAll();
+          } else showToast("Failed to move product.");
+        });
+      });
+    }
 
     function renderInventoryAlerts(alerts, syncState) {
       const box = document.getElementById("invAlertsBanner");
@@ -4651,6 +4747,7 @@
         document.getElementById("invSubOutward")?.classList.toggle("hidden", t !== "outward");
         document.getElementById("invSubExpenses")?.classList.toggle("hidden", t !== "expenses");
         document.getElementById("invSubSheetSum")?.classList.toggle("hidden", t !== "sheetsum");
+        document.getElementById("invSubPreorder")?.classList.toggle("hidden", t !== "preorder");
       });
     });
 
@@ -4781,6 +4878,18 @@
       box.appendChild(row);
     }
 
+        document.getElementById("invReadableSkusBtn")?.addEventListener("click", async () => {
+      if (!confirm("সব প্রোডাক্টের SKU পরিবর্তন করে প্রোডাক্টের নাম অনুযায়ী সহজ SKU (যেমন COSRX-LOWPH-150ML) সেট করবেন এবং Google Sheet-এ আপডেট করবেন?")) return;
+      showToast("Generating readable SKUs & syncing sheet...");
+      const r = await fetch(`/api/inventory/regenerate-readable-skus?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+      const d = await r.json();
+      if (r.ok) {
+        showToast(`Updated ${d.count || 0} SKUs across Website & Google Sheet!`);
+        await loadInventoryData();
+        if (typeof loadAll === "function") loadAll();
+      } else showToast("Failed to update SKUs.");
+    });
+
     document.getElementById("invCleanupDupesBtn")?.addEventListener("click", async () => {
       const r = await fetch(`/api/inventory/cleanup-duplicates?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
       const d = await r.json();
@@ -4858,6 +4967,123 @@
     });
 
     document.querySelector('[data-tab="inventoryTab"]')?.addEventListener("click", loadInventoryData);
+
+
+    let orderAlarmEnabled = true;
+    try { orderAlarmEnabled = localStorage.getItem("aureva_order_alarm") !== "0"; } catch {}
+    let orderAlarmTimer = null;
+
+    function syncAlarmBtnUi() {
+      const btn = document.getElementById("orderAlarmToggleBtn");
+      if (!btn) return;
+      btn.textContent = orderAlarmEnabled ? "🔔 Alarm ON" : "🔕 Alarm OFF";
+      btn.className = orderAlarmEnabled
+        ? "px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold"
+        : "px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 text-[10px] font-bold";
+    }
+    syncAlarmBtnUi();
+
+    function playOrderChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.22, 0.44].forEach((offset, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(i === 2 ? 1318 : 987, ctx.currentTime + offset);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.19);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset); osc.stop(ctx.currentTime + offset + 0.19);
+        });
+      } catch {}
+    }
+
+    function stopAlarmLoop() {
+      if (orderAlarmTimer) { clearInterval(orderAlarmTimer); orderAlarmTimer = null; }
+    }
+
+    function startAlarmLoop() {
+      stopAlarmLoop();
+      if (!orderAlarmEnabled) return;
+      playOrderChime();
+      orderAlarmTimer = setInterval(() => {
+        if (orderAlarmEnabled && !document.hidden) playOrderChime();
+      }, 8000);
+    }
+
+    function checkUnseenOrders(ordersList, playSound = false) {
+      const list = Array.isArray(ordersList) ? ordersList : [];
+      let seen = null;
+      try {
+        const raw = localStorage.getItem("aureva_seen_order_refs");
+        if (raw) seen = new Set(JSON.parse(raw));
+      } catch {}
+      if (!seen) {
+        try { localStorage.setItem("aureva_seen_order_refs", JSON.stringify(list.map(o => o.orderRef))); } catch {}
+        return;
+      }
+      const unseen = list.filter(o => o.orderRef && !seen.has(o.orderRef));
+      const banner = document.getElementById("newOrderAlertBanner");
+      const badge = document.getElementById("navNewOrderBadge");
+      const txt = document.getElementById("newOrderAlertText");
+      const kpiCard = document.getElementById("newOrderKpiCard");
+      const kpiNum = document.getElementById("statNewOrders");
+      const stopBtn = document.getElementById("cardStopAlarmBtn");
+      if (kpiNum) kpiNum.textContent = String(unseen.length);
+      if (unseen.length > 0) {
+        if (banner) banner.classList.remove("hidden");
+        if (txt) txt.textContent = `🔔 নতুন ${unseen.length}টি অর্ডার এসেছে! সর্বশেষ: ${unseen[0].name || ""} (${unseen[0].orderRef}) — ৳${Number(unseen[0].total || 0).toLocaleString()}`;
+        if (badge) { badge.textContent = String(unseen.length); badge.classList.remove("hidden"); }
+        if (kpiCard) kpiCard.className = "bg-rose-50 p-4 rounded-2xl border-2 border-rose-500 transition-all shadow-sm";
+        if (kpiNum) kpiNum.className = "text-2xl font-bold text-rose-700 animate-pulse";
+        if (stopBtn) stopBtn.classList.remove("hidden");
+        if (playSound && orderAlarmEnabled) startAlarmLoop();
+      } else {
+        stopAlarmLoop();
+        if (banner) banner.classList.add("hidden");
+        if (badge) badge.classList.add("hidden");
+        if (kpiCard) kpiCard.className = "bg-white p-4 rounded-2xl border border-[#E6DEC8] transition-all";
+        if (kpiNum) kpiNum.className = "text-2xl font-bold text-[#1F1D1A]";
+        if (stopBtn) stopBtn.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("orderAlarmToggleBtn")?.addEventListener("click", () => {
+      orderAlarmEnabled = !orderAlarmEnabled;
+      try { localStorage.setItem("aureva_order_alarm", orderAlarmEnabled ? "1" : "0"); } catch {}
+      syncAlarmBtnUi();
+      if (!orderAlarmEnabled) stopAlarmLoop();
+      else playOrderChime();
+    });
+    document.getElementById("testOrderAlarmBtn")?.addEventListener("click", () => {
+      playOrderChime();
+      showToast("Alarm sound tested & ready!");
+    });
+    document.getElementById("cardStopAlarmBtn")?.addEventListener("click", () => {
+      document.getElementById("newOrderMarkSeenBtn")?.click();
+    });
+
+    document.getElementById("newOrderViewBtn")?.addEventListener("click", () => {
+      document.querySelector('[data-tab="ordersTab"]')?.click();
+    });
+    document.getElementById("newOrderMarkSeenBtn")?.addEventListener("click", () => {
+      const refs = (window.__adminAllOrders || []).map(o => o.orderRef).filter(Boolean);
+      try { localStorage.setItem("aureva_seen_order_refs", JSON.stringify(refs)); } catch {}
+      checkUnseenOrders(window.__adminAllOrders || [], false);
+    });
+
+    setInterval(async () => {
+      if (!adminKey || document.hidden) return;
+      try {
+        const r = await fetch(`/api/orders?key=${encodeURIComponent(adminKey)}`);
+        if (!r.ok) return;
+        const fresh = await r.json();
+        const prevLen = (window.__adminAllOrders || []).length;
+        window.__adminAllOrders = Array.isArray(fresh) ? fresh : [];
+        checkUnseenOrders(window.__adminAllOrders, window.__adminAllOrders.length > prevLen);
+      } catch {}
+    }, 30000);
 
   </script>
 </body>
