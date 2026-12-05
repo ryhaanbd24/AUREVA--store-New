@@ -229,11 +229,13 @@ app.get(["/", "/index.html"], (req, res) => {
   const products = getProducts();
   const fbPixelId = String(getSettings().FB_PIXEL_ID || "").trim();
   let renderedTpl = tpl;
-  if (cfg && cfg.faviconUrl) {
-    const safeFav = String(cfg.faviconUrl).replace(/"/g, "&quot;");
+  {
+    const favHref = (cfg && cfg.faviconUrl && !String(cfg.faviconUrl).startsWith("data:"))
+      ? String(cfg.faviconUrl).replace(/"/g, "&quot;")
+      : "/favicon.png";
     renderedTpl = renderedTpl
-      .replace('<link id="siteFavicon" rel="icon" href="/assets/hero.jpg" />', `<link id="siteFavicon" rel="icon" href="${safeFav}" />`)
-      .replace('<link id="siteAppleIcon" rel="apple-touch-icon" href="/assets/hero.jpg" />', `<link id="siteAppleIcon" rel="apple-touch-icon" href="${safeFav}" />`);
+      .replace('<link id="siteFavicon" rel="icon" href="/assets/hero.jpg" />', `<link id="siteFavicon" rel="icon" type="image/png" href="${favHref}" />`)
+      .replace('<link id="siteAppleIcon" rel="apple-touch-icon" href="/assets/hero.jpg" />', `<link id="siteAppleIcon" rel="apple-touch-icon" href="${favHref}" />`);
   }
   const gaId = String(getSettings().GA_MEASUREMENT_ID || "").trim();
   const gaScript = /^G-[A-Z0-9]+$/i.test(gaId)
@@ -257,7 +259,7 @@ app.get(["/", "/index.html"], (req, res) => {
         "@type": "Organization",
         "name": "Aureva",
         "url": siteOrigin,
-        "logo": `${siteOrigin}/assets/hero.jpg`
+        "logo": `${siteOrigin}/favicon.png`
       },
       {
         "@type": "WebSite",
@@ -356,6 +358,31 @@ app.get("/assets/:filename", (req, res, next) => {
   const f = [path.join(__dirname, "public", "assets", safeName), path.join(__dirname, safeName)].find(p => fs.existsSync(p));
   return f ? res.sendFile(f) : next();
 });
+
+// Crawlable Favicon Endpoints for Google Search & Browsers
+app.get(["/favicon.png", "/favicon.ico", "/apple-touch-icon.png"], (req, res) => {
+  const cfg = readJson(SITE_CONFIG_FILE, {});
+  const fav = String(cfg?.faviconUrl || "").trim();
+  const m = fav.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (m) {
+    res.setHeader("Content-Type", m[1]);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.send(Buffer.from(m[2], "base64"));
+  }
+  if (/^https?:\/\//i.test(fav)) {
+    return res.redirect(302, fav);
+  }
+  const fallback = [
+    path.join(__dirname, "public", "assets", "hero.jpg"),
+    path.join(__dirname, "hero.jpg")
+  ].find(p => fs.existsSync(p));
+  if (fallback) {
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.sendFile(fallback);
+  }
+  res.status(404).end();
+});
+
 app.get("/googleda0eaf82be4cbf94.html", (req, res, next) => {
   const f = [path.join(__dirname, "public", "googleda0eaf82be4cbf94.html"), path.join(__dirname, "googleda0eaf82be4cbf94.html")].find(p => fs.existsSync(p));
   return f ? res.sendFile(f) : next();
@@ -489,6 +516,32 @@ Return ONLY valid JSON with these exact keys:
   }
 });
 
+
+
+// Two-Way Google Sheet Sync Helpers
+async function pushToGoogleSheet(action, payload = {}) {
+  const s = getSettings();
+  const url = String(s.GOOGLE_SHEET_SYNC_URL || "").trim();
+  if (!url || !/^https?:\/\//i.test(url)) return { ok: false, skipped: true };
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: ctrl.signal,
+      body: JSON.stringify({ action, ...payload })
+    });
+    clearTimeout(timer);
+    const txt = await res.text();
+    let json = {};
+    try { json = JSON.parse(txt); } catch {}
+    return { ok: res.ok, response: json, raw: txt };
+  } catch (err) {
+    console.error("Google Sheet sync error:", err?.message || err);
+    return { ok: false, error: err?.message || "Sync failed" };
+  }
+}
 
 // Inventory Management System APIs (Enterprise Level)
 const MASTER_SHEET_DEFAULTS = [
@@ -651,6 +704,75 @@ app.get("/api/inventory", (req, res) => {
   });
 });
 
+
+app.post("/api/inventory/push-to-sheet", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const products = getProducts();
+  const orders = readJson(ORDERS_FILE, []);
+  const salesMap = {};
+  orders.forEach(o => {
+    const ds = String(o.deliveryStatus || "").toUpperCase();
+    if (ds === "CANCELLED" || ds === "RETURNED") return;
+    (Array.isArray(o.items) ? o.items : []).forEach(it => {
+      const pid = it.id || it.productId;
+      if (pid) salesMap[pid] = (salesMap[pid] || 0) + (Math.max(1, Number(it.qty) || 1));
+    });
+  });
+  const enriched = products.map(p => ({ ...p, soldQty: salesMap[p.id] || 0 }));
+  const result = await pushToGoogleSheet(req.body?.action || "FULL_SYNC", { products: enriched });
+  res.json(result);
+});
+
+app.post("/api/inventory/sheet-webhook", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const incoming = Array.isArray(req.body?.products) ? req.body.products : [];
+  if (!incoming.length) return res.status(400).json({ error: "No products payload" });
+  const products = getProducts();
+  let updated = 0, created = 0;
+  incoming.forEach(item => {
+    const sku = String(item.sku || "").trim();
+    const name = String(item.name || "").trim();
+    if (!name && !sku) return;
+    const idx = products.findIndex(p =>
+      (sku && String(p.sku || "").toLowerCase() === sku.toLowerCase()) ||
+      (name && String(p.name || "").toLowerCase() === name.toLowerCase())
+    );
+    if (idx !== -1) {
+      const p = products[idx];
+      if (item.stock !== undefined && !Number.isNaN(Number(item.stock))) p.stock = Math.max(0, Number(item.stock));
+      if (Number(item.costPrice) > 0) p.costPrice = Number(item.costPrice);
+      if (Number(item.price) > 0) p.price = Number(item.price);
+      if (item.lowStockThreshold !== undefined) p.lowStockThreshold = Math.max(0, Number(item.lowStockThreshold));
+      if (item.expiryDate) p.expiryDate = String(item.expiryDate).trim();
+      if (item.storageLocation) p.storageLocation = String(item.storageLocation).trim();
+      updated += 1;
+    } else if (name) {
+      const brand = String(item.brand || "").trim();
+      const newId = "AUR-GS-" + Date.now().toString().slice(-5) + "-" + Math.floor(10 + Math.random() * 89);
+      products.push({
+        id: newId,
+        sku: sku || generateStructuredSku({ brand }, products),
+        name,
+        brand,
+        category: String(item.category || "Serum").trim(),
+        size: String(item.size || "").trim(),
+        price: Number(item.price) || 0,
+        costPrice: Number(item.costPrice) || 0,
+        stock: Math.max(0, Number(item.stock) || 0),
+        lowStockThreshold: Math.max(0, Number(item.lowStockThreshold ?? 2)),
+        expiryDate: String(item.expiryDate || "").trim(),
+        storageLocation: String(item.storageLocation || "").trim(),
+        desc: "", ingredients: "", howToUse: "", skinType: ""
+      });
+      created += 1;
+    }
+  });
+  writeJson(PRODUCTS_FILE, products);
+  res.json({ status: "success", updated, created });
+});
+
 app.get("/api/expenses", (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
@@ -754,6 +876,7 @@ app.post("/api/inventory/adjust", (req, res) => {
     note: String(note || "").trim() || (mode === "add" ? "Stock Inward / Restock" : mode === "subtract" ? "Stock Outward / Deduction" : "Stock Count Audit")
   };
   appendInventoryLog(logEntry);
+  pushToGoogleSheet(logEntry.type === "RESTOCK" ? "INWARD_RESTOCK" : "INVENTORY_UPDATE", { products: [prod], log: logEntry });
   res.json({ status: "success", product: prod, log: logEntry });
 });
 
@@ -800,7 +923,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v91",
+    build: "v93",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
