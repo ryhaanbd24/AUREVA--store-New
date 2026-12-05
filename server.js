@@ -699,6 +699,8 @@ app.get("/api/inventory", (req, res) => {
       totalExpenses,
       netProfitAfterExpenses: totalSoldProfit - totalExpenses,
       potentialNetAfterExpenses: potentialProfit - totalExpenses,
+      totalPropertyCost: Math.max(0, totalCostValue + (totalSoldProfit - totalExpenses)),
+      totalPropertyRetail: Math.max(0, totalRetailValue + (totalSoldProfit - totalExpenses)),
       totalOrdersCount
     }
   });
@@ -764,14 +766,31 @@ function deduplicateProductsList(products) {
   return { products: kept, removed };
 }
 
-function applySheetImportData(payload) {
+function parseSheetDateIso(dStr) {
+  const s = String(dStr || "").trim();
+  if (!s) return new Date().toISOString();
+  const dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  if (dmy) {
+    const a = Number(dmy[1]), b = Number(dmy[2]), y = Number(dmy[3]);
+    // Support dd/MM/yyyy (or MM/dd/yyyy if b > 12)
+    const day = b > 12 ? b : a;
+    const mon = b > 12 ? a : b;
+    const dt = new Date(Date.UTC(y, Math.max(0, mon - 1), day, 6, 0, 0));
+    if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+  }
+  const dt2 = new Date(s);
+  return Number.isNaN(dt2.getTime()) ? new Date().toISOString() : dt2.toISOString();
+}
+
+function applySheetImportData(payload, opts = {}) {
   const incomingProds = Array.isArray(payload?.products) ? payload.products : [];
   const incomingSales = Array.isArray(payload?.sales) ? payload.sales : [];
   const incomingExps = Array.isArray(payload?.expenses) ? payload.expenses : [];
 
   const deduped = deduplicateProductsList(getProducts());
   const products = deduped.products;
-  let updated = 0, created = 0;
+  let updated = 0, created = 0, pruned = 0;
+  const matchedIds = new Set();
   incomingProds.forEach(item => {
     const sku = String(item.sku || "").trim();
     const name = String(item.name || "").trim();
@@ -794,7 +813,8 @@ function applySheetImportData(payload) {
       if (item.lowStockThreshold !== undefined) p.lowStockThreshold = Math.max(0, Number(item.lowStockThreshold));
       if (item.expiryDate) p.expiryDate = String(item.expiryDate).trim();
       if (item.storageLocation) p.storageLocation = String(item.storageLocation).trim();
-      if (sku && (!p.sku || String(p.sku).startsWith("AUR-SK-"))) p.sku = sku;
+      if (sku) p.sku = sku;
+      matchedIds.add(p.id);
       updated += 1;
     } else if (name) {
       const brand = String(item.brand || "").trim();
@@ -814,10 +834,17 @@ function applySheetImportData(payload) {
         storageLocation: String(item.storageLocation || "").trim(),
         desc: "", ingredients: "", howToUse: "", skinType: ""
       });
+      matchedIds.add(newId);
       created += 1;
     }
   });
-  if (incomingProds.length) writeJson(PRODUCTS_FILE, products);
+  let finalProducts = products;
+  if (opts.pruneToSheet && incomingProds.length > 0 && matchedIds.size > 0) {
+    const beforeLen = products.length;
+    finalProducts = products.filter(p => matchedIds.has(p.id));
+    pruned = beforeLen - finalProducts.length;
+  }
+  if (incomingProds.length) writeJson(PRODUCTS_FILE, finalProducts);
 
   // Import historical / sheet orders without duplicating
   let importedOrders = 0;
@@ -869,7 +896,7 @@ function applySheetImportData(payload) {
         total: Number(first.total) || (subtotal + deliv),
         sourceLabel: first.tracking || "Google Sheet",
         stockRestored: false,
-        createdAt: first.date ? new Date(first.date).toISOString() : new Date().toISOString()
+        createdAt: parseSheetDateIso(first.date)
       });
       importedOrders += 1;
     });
@@ -902,7 +929,7 @@ function applySheetImportData(payload) {
     if (importedExpenses > 0) writeJson(EXPENSES_FILE, exps);
   }
 
-  return { status: "success", updated, created, importedOrders, importedExpenses };
+  return { status: "success", updated, created, pruned, importedOrders, importedExpenses };
 }
 
 app.post("/api/inventory/sheet-webhook", (req, res) => {
@@ -917,7 +944,7 @@ app.post("/api/inventory/pull-from-sheet", async (req, res) => {
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
   const pullRes = await pushToGoogleSheet("PULL_ALL", {});
   if (!pullRes.ok || !pullRes.response) return res.status(400).json({ ok: false, error: pullRes.error || "Could not pull data from Google Sheet" });
-  const imported = applySheetImportData(pullRes.response);
+  const imported = applySheetImportData(pullRes.response, { pruneToSheet: true });
   res.json({ ok: true, ...imported });
 });
 
@@ -1139,7 +1166,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v98",
+    build: "v99",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
