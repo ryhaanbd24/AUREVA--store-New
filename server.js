@@ -1299,7 +1299,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v109",
+    build: "v110",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -1502,10 +1502,16 @@ app.post("/api/products", (req, res) => {
 
   const products = getProducts();
   const norm = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const normKey = (b, n, s) => {
+    const clean = String(n || "").toLowerCase().replace(new RegExp(String(b || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "").replace(/[^a-z0-9]/g, "");
+    return clean + "|" + String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  };
+  const inSku = String(customSku || "").trim().toUpperCase();
+  const inKey = normKey(brand, name, size);
   const existingIdx = products.findIndex(p =>
-    norm(p.brand) === norm(brand) &&
-    norm(p.name) === norm(name) &&
-    norm(p.size) === norm(size)
+    (inSku && (String(p.sku || "").toUpperCase() === inSku || String(p.id || "").toUpperCase() === inSku)) ||
+    (norm(p.brand) === norm(brand) && norm(p.name) === norm(name) && norm(p.size) === norm(size)) ||
+    (inKey.length > 3 && normKey(p.brand, p.name, p.size) === inKey)
   );
   if (existingIdx !== -1) {
     const cur = products[existingIdx];
@@ -1526,11 +1532,29 @@ app.post("/api/products", (req, res) => {
       cur.imageUrl = String(imageUrl).trim();
     }
     writeJson(PRODUCTS_FILE, products);
+    if (addQty > 0 && !cur.excludeFromInventory) {
+      const logEntry = {
+        productId: cur.id,
+        sku: cur.sku || cur.id,
+        productName: `${cur.brand ? cur.brand + " " : ""}${cur.name || ""}${cur.size ? " (" + cur.size + ")" : ""}`.trim(),
+        type: "RESTOCK",
+        delta: addQty,
+        previousStock: (Number(cur.stock) || 0) - addQty,
+        newStock: cur.stock,
+        unitCost: Number(cur.costPrice) || 0,
+        totalBill: addQty * (Number(cur.costPrice) || 0),
+        note: "Added via Products Tab (Merged into existing SKU)"
+      };
+      appendInventoryLog(logEntry);
+      pushToGoogleSheet("INWARD_RESTOCK", { products: [cur], log: logEntry });
+    }
     return res.json({ status: "success", merged: true, product: cur });
   }
   const parsedOffer = Number(offerPrice);
+  const autoSku = (customSku && String(customSku).trim()) ? String(customSku).trim().toUpperCase() : generateReadableSku({ brand, name, size }, products);
   const newProduct = {
-    id: (customSku && String(customSku).trim() && !products.some(p => p.id.toUpperCase() === String(customSku).trim().toUpperCase())) ? String(customSku).trim().toUpperCase() : generateStructuredSku({ brand, name, size }, products),
+    id: (!products.some(p => String(p.id || "").toUpperCase() === autoSku)) ? autoSku : generateStructuredSku({ brand, name, size }, products),
+    sku: autoSku,
     name: String(name).trim(),
     brand: String(brand).trim(),
     category: String(category).trim(),
