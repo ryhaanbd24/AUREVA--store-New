@@ -321,9 +321,11 @@
               <h3 class="font-semibold text-sm text-[#1F1D1A]">Google Sheet Two-Way Sync (রিয়েল-টাইম সিঙ্ক)</h3>
               <p class="text-[11px] text-[#645E56]">আপনার ইনভেন্টরি Google Sheet-এ Apps Script Web App URL বসিয়ে এখানে সেভ করুন—সাইটে সেল/স্টক আপডেট হলে শীটে যাবে এবং শীটে এডিট বা নতুন প্রোডাক্ট দিলে সাইটে আসবে।</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button id="invTestSheetBtn" type="button" class="px-3 py-1.5 rounded-full border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-50">Test Connection</button>
-              <button id="invPushAllSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Sync All to Sheet Now</button>
+              <button id="invPullFromSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Import Sheet → Website</button>
+              <button id="invPushAllSheetBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Sync Website → Sheet</button>
+              <button id="openManualOrderModalBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-amber-600 text-white font-semibold hover:bg-amber-700">+ Add Social / Manual Order</button>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -517,6 +519,72 @@
           </div>
         </div>
       </section>
+
+      
+      <!-- Social / Manual Order Modal -->
+      <div id="manualOrderModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 border border-[#E6DEC8] shadow-2xl space-y-3 text-xs max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-base text-[#1F1D1A]">+ Add Social / Manual Order (FB / IG / WhatsApp)</h3>
+            <button id="closeManualOrderModal" type="button" class="px-2 py-1 rounded-lg hover:bg-[#FAF7F2] text-sm font-bold">×</button>
+          </div>
+          <p class="text-[11px] text-[#645E56]">ফেসবুক, ইনস্টাগ্রাম বা হোয়াটসঅ্যাপের অর্ডার এখানে এন্ট্রি করলে ওয়েবসাইটের স্টক, বিক্রি, লাভ এবং Google Sheet সব জায়গায় অটো আপডেট হয়ে যাবে।</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[#645E56] mb-1">Channel / Source</label>
+              <select id="moChannel" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]">
+                <option value="Facebook Page">Facebook Page</option>
+                <option value="Instagram">Instagram</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Phone / Walk-in">Phone / Walk-in</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Order Status</label>
+              <select id="moStatus" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]">
+                <option value="DELIVERED">Delivered &amp; Paid</option>
+                <option value="PENDING">Pending / Processing</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Customer Name *</label>
+              <input id="moName" type="text" placeholder="e.g. Sumaiya Rahman" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Phone</label>
+              <input id="moPhone" type="text" placeholder="017..." class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[#645E56] mb-1">Address</label>
+              <input id="moAddress" type="text" placeholder="Dhanmondi, Dhaka" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Payment Method</label>
+              <select id="moPayMethod" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2]">
+                <option value="COD">Cash on Delivery (COD)</option>
+                <option value="bKash">bKash</option>
+                <option value="Nagad">Nagad</option>
+                <option value="Bank">Bank / Card</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[#645E56] mb-1">Delivery Charge (৳)</label>
+              <input id="moDelivery" type="number" min="0" value="60" class="w-full px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white" />
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#FAF7F2] border border-[#DFD5C3] space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-[#1F1D1A]">Products</span>
+              <button id="moAddLineBtn" type="button" class="px-2.5 py-1 rounded-full bg-[#1F1D1A] text-white text-[11px] font-semibold">+ Add Item</button>
+            </div>
+            <div id="moLinesBox" class="space-y-2"></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button id="cancelManualOrderBtn" type="button" class="px-4 py-2 rounded-full border border-[#DFD5C3]">Cancel</button>
+            <button id="saveManualOrderBtn" type="button" class="px-5 py-2 rounded-full bg-[#1F1D1A] text-white font-semibold hover:bg-[#36322D]">Save Social Order</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Inventory Restock / Adjust Modal -->
       <div id="invAdjustModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -4535,6 +4603,93 @@
       });
       const d = await r.json();
       showToast(d.ok ? "All products synced to Google Sheet!" : "Sync failed. Check your Web App URL.");
+    });
+
+    
+    document.getElementById("invPullFromSheetBtn")?.addEventListener("click", async () => {
+      showToast("Importing products, sales & expenses from Google Sheet...");
+      const r = await fetch(`/api/inventory/pull-from-sheet?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        showToast(`Imported! Products: ${d.updated + d.created}, Orders: ${d.importedOrders}, Expenses: ${d.importedExpenses}`);
+        await loadInventoryData();
+        if (typeof loadAll === "function") loadAll();
+      } else {
+        showToast(d.error || "Import failed. Make sure you updated Code.gs & Deployed New version.");
+      }
+    });
+
+    function addMoLineRow() {
+      const box = document.getElementById("moLinesBox");
+      if (!box) return;
+      const prods = invState.products.length ? invState.products : (window.__adminAllProducts || []);
+      const opts = prods.map(p => {
+        const sell = (Number(p.offerPrice) > 0 && Number(p.offerPrice) < Number(p.price)) ? Number(p.offerPrice) : (Number(p.price) || 0);
+        return `<option value="${p.id}" data-name="${String(p.name || "").replace(/"/g, '&quot;')}" data-price="${sell}">${p.brand ? p.brand + " " : ""}${p.name || ""} (Stock: ${p.stock ?? 0}) — ৳${sell}</option>`;
+      }).join("");
+      const row = document.createElement("div");
+      row.className = "mo-line grid grid-cols-12 gap-1.5 items-center";
+      row.innerHTML = `
+        <select class="mo-prod col-span-6 px-2 py-1.5 rounded-lg border border-[#DFD5C3] bg-white">${opts}</select>
+        <input type="number" min="1" value="1" class="mo-qty col-span-2 px-2 py-1.5 rounded-lg border border-[#DFD5C3] bg-white text-center" title="Qty" />
+        <input type="number" min="0" value="0" class="mo-price col-span-3 px-2 py-1.5 rounded-lg border border-[#DFD5C3] bg-white" title="Unit Price" />
+        <button type="button" class="mo-del col-span-1 text-rose-600 font-bold text-sm">×</button>`;
+      const sel = row.querySelector(".mo-prod");
+      const prInp = row.querySelector(".mo-price");
+      const syncPr = () => { prInp.value = sel.options[sel.selectedIndex]?.dataset?.price || 0; };
+      sel.addEventListener("change", syncPr);
+      syncPr();
+      row.querySelector(".mo-del").addEventListener("click", () => row.remove());
+      box.appendChild(row);
+    }
+
+    document.getElementById("openManualOrderModalBtn")?.addEventListener("click", () => {
+      document.getElementById("moLinesBox").innerHTML = "";
+      addMoLineRow();
+      document.getElementById("manualOrderModal").classList.remove("hidden");
+    });
+    document.getElementById("closeManualOrderModal")?.addEventListener("click", () => document.getElementById("manualOrderModal").classList.add("hidden"));
+    document.getElementById("cancelManualOrderBtn")?.addEventListener("click", () => document.getElementById("manualOrderModal").classList.add("hidden"));
+    document.getElementById("moAddLineBtn")?.addEventListener("click", addMoLineRow);
+    document.getElementById("saveManualOrderBtn")?.addEventListener("click", async () => {
+      const items = Array.from(document.querySelectorAll("#moLinesBox .mo-line")).map(row => {
+        const sel = row.querySelector(".mo-prod");
+        const opt = sel.options[sel.selectedIndex];
+        return {
+          id: sel.value,
+          name: opt?.dataset?.name || "",
+          qty: Math.max(1, Number(row.querySelector(".mo-qty")?.value) || 1),
+          price: Math.max(0, Number(row.querySelector(".mo-price")?.value) || 0)
+        };
+      }).filter(x => x.id);
+      const name = (document.getElementById("moName")?.value || "").trim();
+      if (!name || !items.length) { showToast("Customer name and product required."); return; }
+      const payload = {
+        channel: document.getElementById("moChannel").value,
+        deliveryStatus: document.getElementById("moStatus").value,
+        name,
+        phone: document.getElementById("moPhone").value.trim(),
+        address: document.getElementById("moAddress").value.trim(),
+        paymentMethod: document.getElementById("moPayMethod").value,
+        deliveryCharge: Number(document.getElementById("moDelivery").value) || 0,
+        items
+      };
+      const r = await fetch(`/api/orders/manual?key=${encodeURIComponent(adminKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) {
+        document.getElementById("manualOrderModal").classList.add("hidden");
+        document.getElementById("moName").value = "";
+        document.getElementById("moPhone").value = "";
+        document.getElementById("moAddress").value = "";
+        showToast("Social/Manual Order saved & synced!");
+        await loadInventoryData();
+        if (typeof loadAll === "function") loadAll();
+      } else {
+        showToast("Failed to save manual order.");
+      }
     });
 
     document.querySelector('[data-tab="inventoryTab"]')?.addEventListener("click", loadInventoryData);
