@@ -690,17 +690,17 @@ app.get("/api/inventory", (req, res) => {
       totalUnits,
       lowStockCount,
       outOfStockCount,
-      totalCostValue,
-      totalRetailValue,
-      potentialProfit,
+      totalCostValue: Math.round(totalCostValue),
+      totalRetailValue: Math.round(totalRetailValue),
+      potentialProfit: Math.round(potentialProfit),
       totalSoldUnits,
-      totalSoldRevenue,
-      totalSoldProfit,
-      totalExpenses,
-      netProfitAfterExpenses: totalSoldProfit - totalExpenses,
-      potentialNetAfterExpenses: potentialProfit - totalExpenses,
-      totalPropertyCost: Math.max(0, totalCostValue + (totalSoldProfit - totalExpenses)),
-      totalPropertyRetail: Math.max(0, totalRetailValue + (totalSoldProfit - totalExpenses)),
+      totalSoldRevenue: Math.round(totalSoldRevenue),
+      totalSoldProfit: Math.round(totalSoldProfit),
+      totalExpenses: Math.round(totalExpenses),
+      netProfitAfterExpenses: Math.round(totalSoldProfit - totalExpenses),
+      potentialNetAfterExpenses: Math.round(potentialProfit - totalExpenses),
+      totalPropertyCost: Math.round(Math.max(0, totalCostValue + (totalSoldProfit - totalExpenses))),
+      totalPropertyRetail: Math.round(Math.max(0, totalRetailValue + (totalSoldProfit - totalExpenses))),
       totalOrdersCount
     }
   });
@@ -783,8 +783,12 @@ function parseSheetDateIso(dStr) {
 }
 
 function applySheetImportData(payload, opts = {}) {
-  const incomingProds = Array.isArray(payload?.products) ? payload.products : [];
-  const incomingSales = Array.isArray(payload?.sales) ? payload.sales : [];
+  const isSummaryRow = (txt) => {
+    const t = String(txt || "").trim();
+    return !t || t.includes("সর্বমোট") || t.includes("মোট হিসাব") || t.toLowerCase() === "grand total";
+  };
+  const incomingProds = (Array.isArray(payload?.products) ? payload.products : []).filter(p => !isSummaryRow(p.name) && String(p.sku || "").trim() !== "");
+  const incomingSales = (Array.isArray(payload?.sales) ? payload.sales : []).filter(s => !isSummaryRow(s.productName) && String(s.orderRef || "").trim() !== "" && !String(s.orderRef).includes("সর্বমোট"));
   const incomingExps = Array.isArray(payload?.expenses) ? payload.expenses : [];
 
   const deduped = deduplicateProductsList(getProducts());
@@ -841,15 +845,15 @@ function applySheetImportData(payload, opts = {}) {
   let finalProducts = products;
   if (opts.pruneToSheet && incomingProds.length > 0 && matchedIds.size > 0) {
     const beforeLen = products.length;
-    finalProducts = products.filter(p => matchedIds.has(p.id));
+    finalProducts = products.filter(p => matchedIds.has(p.id) && !isSummaryRow(p.name));
     pruned = beforeLen - finalProducts.length;
   }
   if (incomingProds.length) writeJson(PRODUCTS_FILE, finalProducts);
 
-  // Import historical / sheet orders without duplicating
+  // Import/sync sheet orders (remove deleted sheet orders & any সর্বমোট ghost orders)
   let importedOrders = 0;
-  if (incomingSales.length) {
-    const orders = readJson(ORDERS_FILE, []);
+  {
+    let orders = readJson(ORDERS_FILE, []).filter(o => !String(o.itemsSummary || "").includes("সর্বমোট") && !String(o.orderRef || "").startsWith("SHEET-"));
     const grouped = {};
     incomingSales.forEach(s => {
       const ref = String(s.orderRef || "").trim();
@@ -857,8 +861,27 @@ function applySheetImportData(payload, opts = {}) {
       if (!grouped[ref]) grouped[ref] = [];
       grouped[ref].push(s);
     });
+    if (opts.pruneToSheet || payload?.source === "google_sheet") {
+      const activeSheetRefs = new Set(Object.keys(grouped).map(r => r.toUpperCase()));
+      orders = orders.filter(o => {
+        const refU = String(o.orderRef || "").toUpperCase();
+        if (o.importedFromSheet && !activeSheetRefs.has(refU)) return false;
+        return true;
+      });
+    }
     Object.entries(grouped).forEach(([ref, rows]) => {
-      if (orders.some(o => String(o.orderRef || "").toUpperCase() === ref.toUpperCase())) return;
+      const existingIdx = orders.findIndex(o => String(o.orderRef || "").toUpperCase() === ref.toUpperCase());
+      if (existingIdx !== -1) {
+        // Update status/total if it's a sheet-imported order
+        if (orders[existingIdx].importedFromSheet) {
+          const first = rows[0];
+          const stLower = String(first.deliveryStatus || "").toLowerCase();
+          const isDeliv = stLower.includes("ডেলিভার") || stLower.includes("deliver") || stLower.includes("paid") || stLower.includes("পেইড");
+          orders[existingIdx].deliveryStatus = isDeliv ? "DELIVERED" : "PENDING";
+          orders[existingIdx].paymentStatus = isDeliv ? "PAID" : "PENDING_COD";
+        }
+        return;
+      }
       const first = rows[0];
       const items = rows.map(r => {
         const matched = products.find(p => String(p.name || "").toLowerCase() === String(r.productName || "").toLowerCase());
@@ -896,11 +919,12 @@ function applySheetImportData(payload, opts = {}) {
         total: Number(first.total) || (subtotal + deliv),
         sourceLabel: first.tracking || "Google Sheet",
         stockRestored: false,
+        importedFromSheet: true,
         createdAt: parseSheetDateIso(first.date)
       });
       importedOrders += 1;
     });
-    if (importedOrders > 0) writeJson(ORDERS_FILE, orders);
+    writeJson(ORDERS_FILE, orders);
   }
 
   // Import sheet expenses without duplicating
@@ -1166,7 +1190,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v99",
+    build: "v100",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
