@@ -4282,7 +4282,7 @@
       document.getElementById("invKpiSoldRev").textContent = `৳${Number(s.totalSoldRevenue || 0).toLocaleString()}`;
       document.getElementById("invKpiSoldUnits").textContent = `${s.totalSoldUnits || 0} pcs sold (${s.totalOrdersCount || 0} orders)`;
       document.getElementById("invKpiSoldProfit").textContent = `৳${soldProfitShow.toLocaleString()}`;
-      document.getElementById("invKpiSoldProfitSub").textContent = `${afterExp ? "খরচ বাদে নিট লাভ" : "খরচ ছাড়া গ্রস লাভ"} • গ্রস: ৳${Number(s.totalSoldProfit || 0).toLocaleString()} • খরচ: ৳${Number(s.totalExpenses || 0).toLocaleString()}`;
+      document.getElementById("invKpiSoldProfitSub").textContent = `${afterExp ? "খরচ বাদে নিট লাভ" : "খরচ ছাড়া গ্রস লাভ"} • গ্রস: ৳${Number(s.totalSoldProfit || 0).toLocaleString()} • খরচ: ৳${Number(s.totalExpenses || 0).toLocaleString()} (1% COD: ৳${Number(s.totalCodCharges || 0).toLocaleString()})`;
       document.getElementById("invKpiCostVal").textContent = `৳${Number(s.totalCostValue || 0).toLocaleString()}`;
       document.getElementById("invKpiValue").textContent = `৳${Number(s.totalRetailValue || 0).toLocaleString()}`;
       document.getElementById("invKpiProfit").textContent = `৳${stockProfitShow.toLocaleString()}`;
@@ -4314,7 +4314,7 @@
       }
 
       const eTot = document.getElementById("expTotalVal");
-      if (eTot) eTot.textContent = `৳${Number(s.totalExpenses || 0).toLocaleString()}`;
+      if (eTot) eTot.textContent = `৳${Number(s.totalExpenses || 0).toLocaleString()} (1% COD: ৳${Number(s.totalCodCharges || 0).toLocaleString()})`;
       const eGross = document.getElementById("expGrossProfitVal");
       if (eGross) eGross.textContent = `৳${Number(s.totalSoldProfit || 0).toLocaleString()}`;
       const eNet = document.getElementById("expNetProfitVal");
