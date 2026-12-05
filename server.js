@@ -724,14 +724,14 @@ app.post("/api/inventory/push-to-sheet", async (req, res) => {
   res.json(result);
 });
 
-app.post("/api/inventory/sheet-webhook", (req, res) => {
-  const key = req.query.key || req.headers["x-admin-key"];
-  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
-  const incoming = Array.isArray(req.body?.products) ? req.body.products : [];
-  if (!incoming.length) return res.status(400).json({ error: "No products payload" });
+function applySheetImportData(payload) {
+  const incomingProds = Array.isArray(payload?.products) ? payload.products : [];
+  const incomingSales = Array.isArray(payload?.sales) ? payload.sales : [];
+  const incomingExps = Array.isArray(payload?.expenses) ? payload.expenses : [];
+
   const products = getProducts();
   let updated = 0, created = 0;
-  incoming.forEach(item => {
+  incomingProds.forEach(item => {
     const sku = String(item.sku || "").trim();
     const name = String(item.name || "").trim();
     if (!name && !sku) return;
@@ -769,8 +769,160 @@ app.post("/api/inventory/sheet-webhook", (req, res) => {
       created += 1;
     }
   });
-  writeJson(PRODUCTS_FILE, products);
-  res.json({ status: "success", updated, created });
+  if (incomingProds.length) writeJson(PRODUCTS_FILE, products);
+
+  // Import historical / sheet orders without duplicating
+  let importedOrders = 0;
+  if (incomingSales.length) {
+    const orders = readJson(ORDERS_FILE, []);
+    const grouped = {};
+    incomingSales.forEach(s => {
+      const ref = String(s.orderRef || "").trim();
+      if (!ref) return;
+      if (!grouped[ref]) grouped[ref] = [];
+      grouped[ref].push(s);
+    });
+    Object.entries(grouped).forEach(([ref, rows]) => {
+      if (orders.some(o => String(o.orderRef || "").toUpperCase() === ref.toUpperCase())) return;
+      const first = rows[0];
+      const items = rows.map(r => {
+        const matched = products.find(p => String(p.name || "").toLowerCase() === String(r.productName || "").toLowerCase());
+        const qty = Math.max(1, Number(r.qty) || 1);
+        const unitSell = Number(r.unitPrice) || 0;
+        const unitCost = matched ? (Number(matched.costPrice) || 0) : 0;
+        return {
+          id: matched ? matched.id : ("SHEET-ITEM-" + Math.random().toString(36).slice(2, 6)),
+          name: r.productName || matched?.name || "",
+          brand: matched?.brand || "",
+          qty,
+          price: unitSell,
+          lineTotal: Number(r.itemTotal) || (unitSell * qty),
+          costPrice: unitCost,
+          lineCost: unitCost * qty
+        };
+      });
+      const subtotal = items.reduce((sum, it) => sum + (Number(it.lineTotal) || 0), 0);
+      const deliv = Number(first.deliveryCharge) || 0;
+      const stLower = String(first.deliveryStatus || "").toLowerCase();
+      const isDeliv = stLower.includes("ডেলিভার") || stLower.includes("deliver") || stLower.includes("paid") || stLower.includes("পেইড");
+      orders.push({
+        orderRef: ref,
+        paymentMethod: first.paymentMethod || "COD",
+        paymentStatus: isDeliv ? "PAID" : "PENDING_COD",
+        deliveryStatus: isDeliv ? "DELIVERED" : "PENDING",
+        name: first.customerName || "Customer",
+        phone: first.phone || "",
+        address: first.address || "",
+        items,
+        itemsSummary: items.map(i => `${i.name} x${i.qty}`).join(", "),
+        subtotal,
+        deliveryCharge: deliv,
+        discount: 0,
+        total: Number(first.total) || (subtotal + deliv),
+        sourceLabel: first.tracking || "Google Sheet",
+        stockRestored: false,
+        createdAt: first.date ? new Date(first.date).toISOString() : new Date().toISOString()
+      });
+      importedOrders += 1;
+    });
+    if (importedOrders > 0) writeJson(ORDERS_FILE, orders);
+  }
+
+  // Import sheet expenses without duplicating
+  let importedExpenses = 0;
+  if (incomingExps.length) {
+    const exps = readJson(EXPENSES_FILE, []);
+    incomingExps.forEach(ex => {
+      const title = String(ex.title || "").trim();
+      const amt = Math.max(0, Number(ex.amount) || 0);
+      if (!title || amt <= 0) return;
+      const key = `${ex.date || ""}|${title.toLowerCase()}|${amt}`;
+      const exists = exps.some(e => `${e.date || ""}|${String(e.title || "").toLowerCase()}|${Number(e.amount) || 0}` === key);
+      if (!exists) {
+        exps.push({
+          id: "EXP-GS-" + Date.now().toString().slice(-5) + "-" + Math.random().toString(36).slice(2, 5),
+          date: String(ex.date || getDhakaDateStr()).trim(),
+          category: String(ex.category || "Other").trim(),
+          title,
+          amount: amt,
+          note: String(ex.note || "").trim(),
+          createdAt: new Date().toISOString()
+        });
+        importedExpenses += 1;
+      }
+    });
+    if (importedExpenses > 0) writeJson(EXPENSES_FILE, exps);
+  }
+
+  return { status: "success", updated, created, importedOrders, importedExpenses };
+}
+
+app.post("/api/inventory/sheet-webhook", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const result = applySheetImportData(req.body || {});
+  res.json(result);
+});
+
+app.post("/api/inventory/pull-from-sheet", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const pullRes = await pushToGoogleSheet("PULL_ALL", {});
+  if (!pullRes.ok || !pullRes.response) return res.status(400).json({ ok: false, error: pullRes.error || "Could not pull data from Google Sheet" });
+  const imported = applySheetImportData(pullRes.response);
+  res.json({ ok: true, ...imported });
+});
+
+app.post("/api/orders/manual", (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const { name, phone, address, channel, paymentMethod, deliveryStatus, deliveryCharge, items, note } = req.body || {};
+  const rawItems = Array.isArray(items) ? items : [];
+  if (!name || !rawItems.length) return res.status(400).json({ error: "Customer name and at least 1 product are required." });
+
+  const orderRef = "SOC-" + Math.floor(1000 + Math.random() * 9000);
+  const enrichedItems = enrichOrderItems(rawItems, orderRef);
+  const subtotal = enrichedItems.reduce((s, it) => s + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
+  const deliv = Math.max(0, Number(deliveryCharge) || 0);
+  const total = subtotal + deliv;
+  const ds = String(deliveryStatus || "DELIVERED").toUpperCase();
+  const orders = readJson(ORDERS_FILE, []);
+  const rec = {
+    orderRef,
+    paymentMethod: String(paymentMethod || "COD").trim(),
+    paymentStatus: ds === "DELIVERED" ? "PAID" : "PENDING_COD",
+    deliveryStatus: ds,
+    deliveredAt: ds === "DELIVERED" ? new Date().toISOString() : undefined,
+    name: String(name).trim(),
+    phone: String(phone || "").trim(),
+    address: String(address || "").trim(),
+    items: enrichedItems.map(it => ({ ...it, lineTotal: (Number(it.price) || 0) * (Number(it.qty) || 1) })),
+    itemsSummary: enrichedItems.map(i => `${i.name || i.id} x${i.qty}`).join(", "),
+    subtotal,
+    deliveryCharge: deliv,
+    discount: 0,
+    total,
+    sourceLabel: String(channel || "Facebook Page").trim(),
+    note: String(note || "").trim(),
+    createdAt: new Date().toISOString()
+  };
+  orders.unshift(rec);
+  writeJson(ORDERS_FILE, orders);
+  pushToGoogleSheet("ORDER_SALE", {
+    orderRef,
+    customerName: rec.name,
+    phone: rec.phone,
+    address: rec.address,
+    deliveryCharge: deliv,
+    total,
+    paymentMethod: rec.paymentMethod,
+    deliveryStatus: ds === "DELIVERED" ? "ডেলিভার্ড & পেইড" : "পেন্ডিং",
+    tracking: rec.sourceLabel,
+    channel: rec.sourceLabel,
+    items: rec.items,
+    products: getProducts()
+  });
+  res.json({ status: "success", order: rec });
 });
 
 app.get("/api/expenses", (req, res) => {
@@ -924,7 +1076,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v95",
+    build: "v96",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
