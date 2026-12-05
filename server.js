@@ -1299,7 +1299,7 @@ app.get("/api/health", (req, res) => {
   const isLive = String(s.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
   res.json({
     ok: true,
-    build: "v108",
+    build: "v109",
     gatewayConfigured: Boolean(s.SSLCOMMERZ_STORE_ID && s.SSLCOMMERZ_STORE_PASSWD && s.SSLCOMMERZ_STORE_ID !== "your_store_id"),
     couriersConfigured: getConfiguredCouriers(s),
     mode: isLive ? "LIVE" : "SANDBOX",
@@ -2485,32 +2485,81 @@ app.post("/api/orders/:orderRef/delivery-status", (req, res) => {
   res.json({ status: "success", order: orders[idx] });
 });
 
-app.post("/api/reports/sync-deliveries", async (req, res) => {
-  const key = req.query.key || req.headers["x-admin-key"];
-  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+let lastCourierSyncAt = 0;
+async function runCourierAutoSync(force = false) {
+  const now = Date.now();
+  if (!force && now - lastCourierSyncAt < 60000) return { checked: 0, newlyDelivered: 0, skipped: true };
+  lastCourierSyncAt = now;
   const orders = readJson(ORDERS_FILE, []);
   const settings = getSettings();
-  let checked = 0;
-  let newlyDelivered = 0;
+  let checked = 0, newlyDelivered = 0, newlyCancelled = 0, dirty = false;
+
   for (let i = 0; i < orders.length; i++) {
     const o = orders[i];
     if (!o.courier || !o.courier.trackingCode) continue;
-    if (String(o.deliveryStatus || "").toUpperCase() === "DELIVERED") continue;
+    const curDs = String(o.deliveryStatus || "").toUpperCase();
+    if (curDs === "DELIVERED" || curDs === "CANCELLED" || curDs === "RETURNED") continue;
     checked++;
-    const live = await trackParcel(o, settings);
-    if (live) {
-      orders[i].courier.liveStatus = String(live);
-      orders[i].courier.status = String(live);
-      if (isOrderDelivered(orders[i])) {
-        orders[i].deliveryStatus = "DELIVERED";
-        newlyDelivered++;
-      } else if (/cancel|return/i.test(String(live))) {
-        orders[i].deliveryStatus = "CANCELLED";
+    try {
+      const live = await trackParcel(o, settings);
+      if (live) {
+        if (orders[i].courier.liveStatus !== String(live)) dirty = true;
+        orders[i].courier.liveStatus = String(live);
+        orders[i].courier.status = String(live);
+        if (isOrderDelivered(orders[i])) {
+          orders[i].deliveryStatus = "DELIVERED";
+          if (!orders[i].deliveredAt) orders[i].deliveredAt = new Date().toISOString();
+          if (String(orders[i].paymentMethod || "").toUpperCase() === "COD") orders[i].paymentStatus = "PAID";
+          newlyDelivered++;
+          dirty = true;
+          pushToGoogleSheet("ORDER_STATUS_UPDATE", { orderRef: orders[i].orderRef, deliveryStatus: "ডেলিভার্ড & পেইড", tracking: `${orders[i].courier.provider || ""}: ${orders[i].courier.trackingCode}` });
+        } else if (/cancel|return/i.test(String(live))) {
+          orders[i].deliveryStatus = "CANCELLED";
+          newlyCancelled++;
+          dirty = true;
+          if (!orders[i].stockRestored && Array.isArray(orders[i].items)) {
+            const prods = getProducts();
+            let pChanged = false;
+            orders[i].items.forEach(it => {
+              const prod = prods.find(p => p.id === it.id);
+              const qty = Math.max(1, Number(it.qty) || 1);
+              if (prod) {
+                const prevStock = Number(prod.stock) || 0;
+                prod.stock = prevStock + qty;
+                pChanged = true;
+                appendInventoryLog({
+                  productId: prod.id,
+                  sku: prod.sku || "",
+                  productName: `${prod.brand ? prod.brand + " " : ""}${prod.name || ""}`.trim(),
+                  type: "RETURN",
+                  delta: qty,
+                  previousStock: prevStock,
+                  newStock: prod.stock,
+                  note: `Auto Courier Cancel/Return - ${orders[i].orderRef}`
+                });
+              }
+            });
+            if (pChanged) writeJson(PRODUCTS_FILE, prods);
+            orders[i].stockRestored = true;
+          }
+          pushToGoogleSheet("ORDER_STATUS_UPDATE", { orderRef: orders[i].orderRef, deliveryStatus: "ক্যানসেলড", tracking: `${orders[i].courier.provider || ""}: ${orders[i].courier.trackingCode}` });
+        }
       }
-    }
+    } catch {}
   }
-  if (checked > 0) writeJson(ORDERS_FILE, orders);
-  res.json({ status: "success", checked, newlyDelivered });
+  if (dirty) writeJson(ORDERS_FILE, orders);
+  return { checked, newlyDelivered, newlyCancelled };
+}
+
+// Background auto-sync every 5 minutes
+setInterval(() => { runCourierAutoSync(false).catch(() => {}); }, 5 * 60 * 1000);
+setTimeout(() => { runCourierAutoSync(false).catch(() => {}); }, 15000);
+
+app.post("/api/reports/sync-deliveries", async (req, res) => {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  const result = await runCourierAutoSync(true);
+  res.json({ status: "success", ...result });
 });
 
 // Daily/Monthly Sales, Profit & Loss & Low-Stock Reports (Successful Deliveries Only)
@@ -2923,9 +2972,10 @@ app.post("/api/consultations", (req, res) => {
 });
 
 // Protected Control Panel Endpoints
-app.get("/api/orders", (req, res) => {
+app.get("/api/orders", async (req, res) => {
   const key = req.query.key || req.headers["x-admin-key"];
   if (key !== (getSettings().ADMIN_KEY || ADMIN_KEY)) return res.status(401).json({ error: "Unauthorized" });
+  await runCourierAutoSync(false).catch(() => {});
   res.json(readJson(ORDERS_FILE, []));
 });
 
