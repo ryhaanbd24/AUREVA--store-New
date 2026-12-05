@@ -2207,7 +2207,7 @@
         });
         productsBody.innerHTML = sortedProducts.map(p => `
           <tr class="hover:bg-[#FAF7F2]">
-            <td class="px-4 py-3 font-mono text-[11px]">${p.id}</td>
+            <td class="px-4 py-3 font-mono text-[11px]">${p.sku || p.id}</td>
             <td class="px-4 py-3"><p class="font-semibold">${p.name}</p><p class="text-[#645E56]">${p.brand} ${p.size ? '• ' + p.size : ''}</p></td>
             <td class="px-4 py-3">${p.category}</td>
             <td class="px-4 py-3 font-bold">${p.offerPrice && p.offerPrice < p.price ? `<span class="text-emerald-700">৳${Number(p.offerPrice).toLocaleString()}</span> <span class="line-through text-[#645E56] font-normal">৳${Number(p.price).toLocaleString()}</span>` : `৳${Number(p.price || 0).toLocaleString()}`}${p.isCombo ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">${p.comboTag || "Combo"}</span>` : ""}</td>
