@@ -1718,7 +1718,7 @@
       document.getElementById("pdBreadcrumbName").textContent = p.name;
       document.getElementById("pdCategory").textContent = p.category;
       document.getElementById("pdSize").textContent = p.size || "";
-      document.getElementById("pdSku").textContent = `SKU: ${p.id}`;
+      document.getElementById("pdSku").textContent = `SKU: ${p.sku || p.id}`;
       document.getElementById("pdTitle").textContent = p.name;
       document.getElementById("pdDesc").textContent = p.desc || "";
       const guide = PRODUCT_GUIDES[p.id] || CATEGORY_GUIDE_FALLBACK[p.category] || CATEGORY_GUIDE_FALLBACK.Serum;
@@ -2426,6 +2426,7 @@
             const addBtn = card.querySelector(".add-cart-btn");
             if (addBtn) {
               addBtn.setAttribute("data-add", vp.id);
+              const skuEl = document.getElementById("pdSku"); if (skuEl) skuEl.textContent = `SKU: ${vp.sku || vp.id}`;
               addBtn.disabled = Number(vp.stock) <= 0 && !vp.excludeFromInventory;
             }
             const eff = getEffectivePrice(vp);

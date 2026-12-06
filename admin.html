@@ -200,20 +200,23 @@
         <div class="bg-white rounded-2xl border border-[#E6DEC8] p-6 space-y-4">
           <h2 class="font-semibold text-base">Add New Product</h2>
           <form id="addProductForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <input id="addProdSkuInput" name="id" type="text" placeholder="Auto SKU (e.g. AUR-SK-032)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] font-mono uppercase" />
+            <input id="addProdSkuInput" name="id" type="text" placeholder="Auto SKU (খালি রাখলে অটো তৈরি হবে)" class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-[#FAF7F2] font-mono uppercase" />
             <input name="name" type="text" required placeholder="Product Name (e.g. COSRX Toner 150ml)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <input name="brand" type="text" required placeholder="Brand (e.g. COSRX)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
-            <select name="category" required class="px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
-              <option value="Cleanser">Cleanser</option>
-              <option value="Toner">Toner</option>
-              <option value="Serum">Serum</option>
-              <option value="Cream">Cream</option>
-              <option value="Sunscreen">Sunscreen</option>
-              <option value="Eye Cream">Eye Cream</option>
-              <option value="Body Care">Body Care</option>
-              <option value="Treatment">Treatment</option>
-              <option value="Supplement">Supplement</option>
-            </select>
+            <div class="flex items-center gap-1.5">
+              <select id="addProdCategorySel" name="category" required class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#DFD5C3] bg-white">
+                <option value="Cleanser">Cleanser</option>
+                <option value="Toner">Toner</option>
+                <option value="Serum">Serum</option>
+                <option value="Cream">Cream</option>
+                <option value="Sunscreen">Sunscreen</option>
+                <option value="Eye Cream">Eye Cream</option>
+                <option value="Body Care">Body Care</option>
+                <option value="Treatment">Treatment</option>
+                <option value="Supplement">Supplement</option>
+              </select>
+              <button id="addManualCatBtn" type="button" title="Add New Category" class="px-2.5 py-2 rounded-xl bg-[#1F1D1A] text-white text-[11px] font-semibold hover:bg-[#36322D] shrink-0">+ Cat</button>
+            </div>
             <input name="size" type="text" placeholder="Size (e.g. 50ml)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <input name="price" type="number" required min="1" placeholder="Regular Price in BDT (e.g. 1250)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
             <input name="offerPrice" type="number" min="0" placeholder="Offer Price (Optional, e.g. 990)" class="px-3 py-2 rounded-xl border border-[#DFD5C3]" />
@@ -3335,34 +3338,117 @@
       const form = document.getElementById("addProductForm");
       if (!form) return;
       const nameInp = form.elements.namedItem("name");
+      const brandInp = form.elements.namedItem("brand");
       const catSel = form.elements.namedItem("category");
       if (!nameInp || !catSel) return;
 
       catSel.addEventListener("change", () => { catSel.dataset.manualCat = "1"; });
-      form.addEventListener("reset", () => { delete catSel.dataset.manualCat; });
+      if (brandInp) brandInp.addEventListener("input", () => { brandInp.dataset.manualBrand = brandInp.value.trim() ? "1" : ""; });
+      form.addEventListener("reset", () => {
+        delete catSel.dataset.manualCat;
+        if (brandInp) delete brandInp.dataset.manualBrand;
+      });
+
+      function ensureCategoryOption(catName) {
+        const clean = String(catName || "").trim();
+        if (!clean) return;
+        const exists = Array.from(catSel.options).some(o => o.value.toLowerCase() === clean.toLowerCase());
+        if (!exists) {
+          const opt = document.createElement("option");
+          opt.value = clean;
+          opt.textContent = clean;
+          catSel.appendChild(opt);
+        }
+        catSel.value = Array.from(catSel.options).find(o => o.value.toLowerCase() === clean.toLowerCase())?.value || clean;
+      }
+
+      document.getElementById("addManualCatBtn")?.addEventListener("click", async () => {
+        const newCat = (prompt("নতুন ক্যাটাগরির নাম লিখুন (যেমন: Mask, Lip Care, Essence):") || "").trim();
+        if (!newCat) return;
+        ensureCategoryOption(newCat);
+        catSel.dataset.manualCat = "1";
+        try {
+          const cfgRes = await fetch("/api/site-config");
+          const cfg = cfgRes.ok ? await cfgRes.json() : {};
+          const existing = String(cfg.customCategories || "").split(",").map(s => s.trim()).filter(Boolean);
+          if (!existing.some(x => x.toLowerCase() === newCat.toLowerCase())) {
+            existing.push(newCat);
+            await fetch(`/api/settings?key=${encodeURIComponent(adminKey)}`, { method: "HEAD" }).catch(() => {});
+            await fetch(`/api/site-config?key=${encodeURIComponent(adminKey)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ customCategories: existing.join(", ") })
+            });
+          }
+          showToast(`Category "${newCat}" added!`);
+        } catch {}
+      });
+
+      function detectBrand(text) {
+        const t = String(text || "").toLowerCase();
+        const brands = [
+          [/\bcosrx\b/, "COSRX"],
+          [/\b(beauty of joseon|boj)\b/, "Beauty of Joseon"],
+          [/\bskin\s*1004\b/, "SKIN1004"],
+          [/\bthe face shop\b/, "The Face Shop"],
+          [/\banua\b/, "ANUA"],
+          [/\baplb\b/, "APLB"],
+          [/\bi'?m\s*from\b/, "I'm From"],
+          [/\bdr\.?\s*althea\b/, "Dr. Althea"],
+          [/\bksecret\b/, "KSecret"],
+          [/\barencia\b/, "Arencia"],
+          [/\bnella\b/, "Nella"],
+          [/\bdabo\b/, "DABO"],
+          [/\bsome\s*by\s*mi\b/, "Some By Mi"],
+          [/\btorriden\b/, "Torriden"],
+          [/\bround\s*lab\b/, "Round Lab"],
+          [/\bmixsoon\b/, "Mixsoon"],
+          [/\baxis-?y\b/, "Axis-Y"],
+          [/\bmedicube\b/, "Medicube"],
+          [/\bpurito\b/, "Purito"],
+          [/\bklairs\b/, "Klairs"],
+          [/\bisntree\b/, "Isntree"],
+          [/\blaneige\b/, "Laneige"],
+          [/\binnisfree\b/, "Innisfree"],
+          [/\bnumbuzin\b/, "Numbuzin"],
+          [/\btirtir\b/, "Tirtir"],
+          [/\bheimish\b/, "Heimish"]
+        ];
+        for (const [re, label] of brands) {
+          if (re.test(t)) return label;
+        }
+        return "";
+      }
 
       function detectCategory(text) {
         const t = String(text || "").toLowerCase();
         if (/\b(sunscreen|sun\s*cream|sun\s*serum|sun\s*stick|spf|uv\s*shield|aqua-fresh|relief\s*sun)\b/.test(t)) return "Sunscreen";
         if (/\b(eye\s*cream|eye\s*serum|under\s*eye|eye\s*gel|eye\s*patch)\b/.test(t)) return "Eye Cream";
+        if (/\b(lip\s*balm|lip\s*mask|lip\s*sleeping|lip\s*oil|lip\s*tint)\b/.test(t)) return "Lip Care";
+        if (/\b(sheet\s*mask|clay\s*mask|sleeping\s*mask|wash\s*off\s*mask|mask\s*pack)\b/.test(t)) return "Mask";
         if (/\b(body\s*lotion|body\s*wash|body\s*cream|underarm|body\s*scrub|hand\s*cream)\b/.test(t)) return "Body Care";
         if (/\b(cleanser|face\s*wash|cleansing\s*foam|cleansing\s*oil|cleansing\s*balm|micellar|gel\s*wash)\b/.test(t)) return "Cleanser";
         if (/\b(toner|mist|pad|toning)\b/.test(t)) return "Toner";
         if (/\b(serum|ampoule|essence|booster|drop)\b/.test(t)) return "Serum";
-        if (/\b(cream|moisturizer|lotion|emulsion|sleeping\s*mask|gel\s*cream|balm)\b/.test(t)) return "Cream";
-        if (/\b(patch|spot|peel|exfoliant|bha|aha|mask|scrub|treatment|retinol)\b/.test(t)) return "Treatment";
-        if (/\b(supplement|collagen|gummy|gummies|capsule|tablet|vitamin)\b/.test(t)) return "Supplement";
+        if (/\b(cream|moisturizer|gel\s*cream|lotion|emulsion|barrier)\b/.test(t)) return "Cream";
+        if (/\b(patch|pimple|acne|spot|peel)\b/.test(t)) return "Treatment";
+        if (/\b(tablet|capsule|collagen|supplement|gummy)\b/.test(t)) return "Supplement";
         return "";
       }
 
-      nameInp.addEventListener("input", () => {
-        if (catSel.dataset.manualCat === "1") return;
-        const guessed = detectCategory(nameInp.value);
-        if (guessed) {
-          const opt = Array.from(catSel.options).find(o => o.value.toLowerCase() === guessed.toLowerCase());
-          if (opt) catSel.value = opt.value;
+      const handleNameChange = () => {
+        const val = nameInp.value;
+        if (brandInp && !brandInp.dataset.manualBrand) {
+          const b = detectBrand(val);
+          if (b) brandInp.value = b;
         }
-      });
+        if (!catSel.dataset.manualCat) {
+          const detected = detectCategory(val);
+          if (detected) ensureCategoryOption(detected);
+        }
+      };
+      nameInp.addEventListener("input", handleNameChange);
+      nameInp.addEventListener("change", handleNameChange);
     })();
 
     let routineCombosState = { allRoutines: { enabled: false, type: "percent", value: 10, label: "Routine Combo Save 10%" }, specific: [] };
